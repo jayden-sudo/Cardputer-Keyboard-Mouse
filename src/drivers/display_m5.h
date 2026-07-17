@@ -9,6 +9,15 @@ class DisplayM5 : public IDisplay {
 public:
     void begin();
 
+    // Panel sleep + backlight off (power saving); wakePanel() restores both.
+    // Not part of IDisplay: it is a power policy, not a drawing primitive.
+    void sleepPanel();
+    void wakePanel();
+
+    // Backlight level in percent (20..100 from settings). The value sticks
+    // across sleepPanel()/wakePanel() cycles.
+    void setBrightnessPct(uint8_t pct);
+
     int  width() const override { return w_; }
     int  height() const override { return h_; }
     void clear(uint16_t rgb565) override;

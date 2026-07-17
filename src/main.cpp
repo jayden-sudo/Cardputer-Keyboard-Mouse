@@ -72,6 +72,7 @@ public:
     void onClearBonds() override { transport->clearBonding(); }
     void onSettingsChanged() override {
         mouseEngine.configure(makeTuning(settings));
+        display.setBrightnessPct(settings.brightness);  // idempotent, instant feedback
         scheduleSave();
     }
     void onRecalibrate() override { mouseEngine.requestRecalibration(); }
@@ -92,6 +93,25 @@ uint32_t btnDownMs = 0;
 // loop(): the menu also closes itself (back key, Recalibrate), not only here.
 void toggleMenu() {
     if (menu.isOpen()) menu.close(); else menu.open();
+}
+
+// ---- screen auto-off (FR: blank after 20 s of inactivity) ------------------
+// Activity = key events, BtnA, outgoing HID traffic (typing / tilt / clicks)
+// or a connection-state change. Input keeps flowing while the screen is off:
+// the panel is only a status display, so waking never swallows a key.
+
+constexpr uint32_t kScreenOffMs = 20000;
+uint32_t lastActivityMs = 0;
+bool     screenOff = false;
+bool     wasConnected = false;
+
+void noteActivity(uint32_t now) {
+    lastActivityMs = now;
+    if (screenOff) {
+        screenOff = false;
+        display.wakePanel();
+        statusBar.invalidate();  // full repaint on the next uiTick
+    }
 }
 
 // ---- UI tick (10 Hz) --------------------------------------------------------
@@ -151,6 +171,7 @@ void setup() {
     display.begin();
     store.begin();
     store.load(settings);  // failure leaves defaults
+    display.setBrightnessPct(settings.brightness);
 
     imuOk = imuSource.begin();
     if (!imuOk) router.forceArrowSource(true);  // D14 fallback
@@ -170,6 +191,7 @@ void setup() {
     transport->onLed(ledCallback, nullptr);
 
     batteryPct = M5Cardputer.Power.getBatteryLevel();
+    lastActivityMs = millis();
     uiTick();
     log_i("Cardputer-Keyboard-Mouse up, transport=%s, IMU=%d, settings=%s",
           settings.transport == 1 ? "USB" : "BLE", imuOk ? 1 : 0, store.backendName());
@@ -181,6 +203,7 @@ void loop() {
     M5Cardputer.update();  // keyboard FIFO + BtnA (I2C, main task only)
     keySource.poll();
     tracker.update(keySource.pressedMask(), [&](KeyStateTracker::Event e) {
+        noteActivity(now);
         router.onKeyEvent(e.keyId, e.down);
         if (menu.isOpen() && e.down) menu.handleKey(e.keyId);
     });
@@ -188,6 +211,7 @@ void loop() {
     // BtnA: router sees the raw level (short press = click); a >=700 ms hold
     // toggles the settings menu once per press.
     const bool btnDown = M5Cardputer.BtnA.isPressed();
+    if (btnDown) noteActivity(now);
     router.onButtonA(btnDown);
     if (btnDown && !btnPrev) {
         btnDownMs = now;
@@ -222,9 +246,22 @@ void loop() {
         auto out = router.collect(now);
         if (out.kbDirty && !transport->sendKeyboard(out.kb)) router.keepKbDirty();
         if (out.msDirty) transport->sendMouse(out.ms);
+        if (out.kbDirty || out.msDirty) noteActivity(now);  // typing / tilt / clicks
     }
 
-    if (elapsed(now, tUi, 100)) uiTick();
+    // Connection changes wake the screen so the new link state is visible.
+    const bool connNow = transport->connected();
+    if (connNow != wasConnected) {
+        wasConnected = connNow;
+        noteActivity(now);
+    }
+
+    if (!screenOff && now - lastActivityMs >= kScreenOffMs) {
+        screenOff = true;
+        display.sleepPanel();
+    }
+
+    if (!screenOff && elapsed(now, tUi, 100)) uiTick();
 
     if (elapsed(now, tBat, 5000)) {
         batteryPct = M5Cardputer.Power.getBatteryLevel();

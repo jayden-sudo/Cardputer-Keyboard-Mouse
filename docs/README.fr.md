@@ -108,6 +108,7 @@ que le menu est ouvert). Naviguez avec `;` haut, `.` bas, **Entrée** pour valid
 | **Clutch mode** | défaut / maintenir pour bouger / maintenir pour figer / toujours actif |
 | **Cursor source** | inclinaison / touches fléchées |
 | **Recalibrate tilt** | maintenez immobile votre position neutre préférée pendant ~1 s |
+| **Brightness** | luminosité de l'écran, 20-100 % par pas de 20 % (80 % par défaut) |
 | **Device name** | fait défiler des préréglages (texte libre : éditez le fichier de réglages) |
 | **About** | version + backend de réglages |
 
@@ -152,6 +153,8 @@ entière.
 
 ## Astuces et dépannage
 
+- **L'écran s'éteint après 20 s d'inactivité** pour économiser la batterie — une touche,
+  un clic ou une inclinaison le rallume aussitôt. La saisie continue de fonctionner écran éteint.
 - **Gardez l'appareil immobile ~1 s au démarrage** — il capture la position neutre
   (l'écran affiche *CALIBRATING*). À chaque activation du mouvement du curseur, la
   position de cet instant devient le nouveau centre : le curseur ne dérive jamais tout

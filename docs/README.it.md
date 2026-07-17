@@ -106,6 +106,7 @@ Naviga con `;` su, `.` giù, **Invio** per selezionare, `` ` `` / **Backspace** 
 | **Clutch mode** | default / hold-to-move / hold-to-freeze / always-on |
 | **Cursor source** | inclinazione / tasti freccia |
 | **Recalibrate tilt** | mantieni ferma la posa neutra preferita per ~1 s |
+| **Brightness** | retroilluminazione dello schermo, 20-100% a passi del 20% (predefinito 80%) |
 | **Device name** | cicla tra i preset (testo libero: modifica il file delle impostazioni) |
 | **About** | versione + backend delle impostazioni |
 
@@ -149,6 +150,8 @@ l'associazione in seguito. Questo firmware non tocca mai **G5** e non cancella m
 
 ## Consigli e risoluzione dei problemi
 
+- **Lo schermo si spegne dopo 20 s di inattività** per risparmiare batteria — qualsiasi
+  tasto, clic o inclinazione lo riaccende subito. L'input continua a funzionare a schermo spento.
 - **Tieni fermo il dispositivo per ~1 s all'avvio** — cattura la posa neutra
   (lo schermo mostra *CALIBRATING*). Ogni volta che il movimento del cursore si attiva,
   la posa di quel momento diventa il nuovo centro, così il cursore non deriva mai da solo.

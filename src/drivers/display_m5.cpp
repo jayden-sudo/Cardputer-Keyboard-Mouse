@@ -13,6 +13,19 @@ void DisplayM5::begin() {
     gfx_->setTextWrap(false);
 }
 
+void DisplayM5::sleepPanel() {
+    M5Cardputer.Display.sleep();    // panel sleep + backlight 0 (brightness kept)
+}
+
+void DisplayM5::wakePanel() {
+    M5Cardputer.Display.wakeup();   // restores the pre-sleep brightness
+}
+
+void DisplayM5::setBrightnessPct(uint8_t pct) {
+    if (pct > 100) pct = 100;
+    M5Cardputer.Display.setBrightness(static_cast<uint8_t>(pct * 255u / 100u));
+}
+
 void DisplayM5::clear(uint16_t rgb565) {
     gfx_->fillScreen(rgb565);
 }

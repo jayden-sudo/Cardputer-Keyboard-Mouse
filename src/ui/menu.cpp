@@ -12,11 +12,12 @@ constexpr uint16_t kDim    = 0x8410;
 constexpr uint16_t kSelBg  = 0x0339;  // selection blue
 constexpr uint16_t kWarn   = 0xFD20;
 
-constexpr const char* kFirmwareVersion = "1.0.0";
+constexpr const char* kFirmwareVersion = "1.1.0";
 
 const char* kItemLabels[] = {
     "Transport", "BLE host slot", "Clear pairing", "Sensitivity",
-    "Clutch mode", "Cursor source", "Recalibrate tilt", "Device name", "About",
+    "Clutch mode", "Cursor source", "Recalibrate tilt", "Brightness",
+    "Device name", "About",
 };
 
 // Device name presets (free-text editing is out of scope for v1; the TF-card
@@ -109,6 +110,14 @@ void Menu::activate() {
             host_.onRecalibrate();
             close();  // status screen shows the calibration progress
             break;
+        case ItBright:
+            // 20 -> 40 -> ... -> 100 -> 20; hand-edited off-step values snap
+            // to the next multiple of 20. Applied immediately by the host.
+            settings_.brightness = settings_.brightness >= 100
+                ? 20
+                : static_cast<uint8_t>(settings_.brightness / 20 * 20 + 20);
+            host_.onSettingsChanged();
+            break;
         case ItName: {
             // Cycle presets: find the current one (default to the first).
             uint8_t next = 0;
@@ -137,6 +146,7 @@ void Menu::formatValue(uint8_t item, char* buf, unsigned cap) const {
         case ItSens:      snprintf(buf, cap, "%u", settings_.sensLevel); break;
         case ItClutch:    snprintf(buf, cap, "%s", kClutchNames[settings_.clutchMode <= 3 ? settings_.clutchMode : 0]); break;
         case ItCursor:    snprintf(buf, cap, "%s", settings_.cursorSource == 0 ? "IMU" : "arrows"); break;
+        case ItBright:    snprintf(buf, cap, "%u%%", settings_.brightness); break;
         case ItName:      snprintf(buf, cap, "%.14s", settings_.bleName); break;
         default:          buf[0] = '\0'; break;
     }
@@ -176,6 +186,9 @@ void Menu::draw(IDisplay& d) {
         d.drawText(8, 48, buf, kDim, 1);
         d.drawText(8, 62, "USB/BLE emergency keyboard+mouse", kDim, 1);
         d.drawText(8, 76, "for M5Stack Cardputer Adv", kDim, 1);
+        // Repo URL: too long for one 240 px line at size 1, split after the user.
+        d.drawText(8, 90, "github.com/jayden-sudo/", kDim, 1);
+        d.drawText(8, 100, "    Cardputer-Keyboard-Mouse", kDim, 1);
         d.drawText(8, 112, "any key = back", kText, 1);
         d.flush();
         return;
@@ -185,7 +198,7 @@ void Menu::draw(IDisplay& d) {
     d.fillRect(0, 0, d.width(), 14, kSelBg);
     d.drawText(4, 3, "SETTINGS   ;/. move  Enter  `/BS back", kText, 1);
 
-    const int rowH = 13;
+    const int rowH = 11;  // 10 rows + header must fit the 135 px panel
     char val[24];
     for (uint8_t i = 0; i < ItemCount; ++i) {
         const int y = 16 + i * rowH;

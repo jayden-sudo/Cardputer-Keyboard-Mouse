@@ -12,6 +12,7 @@ struct Settings {
     uint8_t clutchMode   = 0;   // 0=mode-default, 1=hold-to-move, 2=hold-to-freeze, 3=always-on
     uint8_t cursorSource = 0;   // 0=IMU air-mouse, 1=arrow keys (FR-13 / D14)
     uint8_t bleSlot      = 0;   // 0..2
+    uint8_t brightness   = 80;  // screen backlight percent, 20..100 (menu steps by 20)
     char    bleName[32]  = "Cardputer-Keyboard-Mouse";
 
     // Serialize as key=value lines. Returns bytes written (excluding the NUL

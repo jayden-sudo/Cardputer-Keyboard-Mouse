@@ -106,6 +106,7 @@ Navigate with `;` up, `.` down, **Enter** select, `` ` `` / **Backspace** back.
 | **Clutch mode** | default / hold-to-move / hold-to-freeze / always-on |
 | **Cursor source** | tilt / arrow keys |
 | **Recalibrate tilt** | hold your preferred neutral pose still for ~1 s |
+| **Brightness** | screen backlight, 20-100% in 20% steps (default 80%) |
 | **Device name** | cycles presets (free text: edit the settings file) |
 | **About** | version + settings backend |
 
@@ -149,6 +150,8 @@ firmware never touches **G5** and never erases the whole NVS.
 
 ## Tips & troubleshooting
 
+- **The screen turns off after 20 s of inactivity** to save power — any key, click
+  or tilt movement wakes it instantly. Input keeps working while the screen is off.
 - **Keep the device still for ~1 s at boot** — it captures the neutral pose
   (the screen shows *CALIBRATING*). Whenever cursor movement engages, the pose
   at that moment becomes the new center, so the cursor never drifts on its own.

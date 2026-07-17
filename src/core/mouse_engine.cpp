@@ -12,6 +12,10 @@ constexpr float kCalibVarLimit = 0.005f;
 // usable gravity direction: skip them.
 constexpr float kMinNormG = 0.5f;
 constexpr float kMaxNormG = 1.5f;
+// Tangent-basis anchor: e_right comes from device X unless X is within ~11
+// deg of the neutral gravity axis (device resting on its side) — anchor on
+// device Y then. X and Y are orthogonal, so both can never degenerate at once.
+constexpr float kAnchorMin2 = 0.04f;
 
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 }
@@ -47,6 +51,40 @@ void MouseEngine::setMoveEnabled(bool en) {
     moveEnabled_ = en;
 }
 
+// Store the neutral gravity direction (unit vector) and rebuild the tangent
+// basis: eRight_ = device X minus its gravity component (Gram-Schmidt),
+// eFwd_ = neutral x eRight_. The cross-product order makes eFwd_ equal +Y in
+// the flat pose, and keeps the same handedness in every grip, so a given hand
+// motion (e.g. "dip the top edge away from you") steers the same cursor
+// direction whether the device is flat or upright.
+void MouseEngine::setNeutral(float x, float y, float z) {
+    neutral_[0] = x;
+    neutral_[1] = y;
+    neutral_[2] = z;
+
+    float rx = 1.0f - x * x, ry = -x * y, rz = -x * z;  // X - (X.g0)g0
+    float n2 = rx * rx + ry * ry + rz * rz;
+    if (n2 >= kAnchorMin2) {
+        const float inv = 1.0f / std::sqrt(n2);
+        eRight_[0] = rx * inv;
+        eRight_[1] = ry * inv;
+        eRight_[2] = rz * inv;
+        eFwd_[0] = y * eRight_[2] - z * eRight_[1];
+        eFwd_[1] = z * eRight_[0] - x * eRight_[2];
+        eFwd_[2] = x * eRight_[1] - y * eRight_[0];
+    } else {
+        float fx = -y * x, fy = 1.0f - y * y, fz = -y * z;  // Y - (Y.g0)g0
+        n2 = fx * fx + fy * fy + fz * fz;
+        const float inv = 1.0f / std::sqrt(n2);
+        eFwd_[0] = fx * inv;
+        eFwd_[1] = fy * inv;
+        eFwd_[2] = fz * inv;
+        eRight_[0] = eFwd_[1] * z - eFwd_[2] * y;
+        eRight_[1] = eFwd_[2] * x - eFwd_[0] * z;
+        eRight_[2] = eFwd_[0] * y - eFwd_[1] * x;
+    }
+}
+
 void MouseEngine::feedCalibration(const AccelSample& a) {
     const float v[3] = {a.x, a.y, a.z};
     for (int i = 0; i < 3; ++i) {
@@ -64,7 +102,7 @@ void MouseEngine::feedCalibration(const AccelSample& a) {
     }
     const float norm = std::sqrt(mean[0] * mean[0] + mean[1] * mean[1] + mean[2] * mean[2]);
     if (still && norm >= kMinNormG && norm <= kMaxNormG) {
-        for (int i = 0; i < 3; ++i) neutral_[i] = mean[i] / norm;
+        setNeutral(mean[0] / norm, mean[1] / norm, mean[2] / norm);
         calibrated_ = true;
     }
     // Movement detected: throw the window away and collect again.
@@ -103,17 +141,16 @@ void MouseEngine::feedAccel(const AccelSample& a, uint32_t dtUs) {
             const float my = rezeroSum_[1] / kRezeroSamples;
             const float mz = rezeroSum_[2] / kRezeroSamples;
             const float mn = std::sqrt(mx * mx + my * my + mz * mz);
-            if (mn > 0) {
-                neutral_[0] = mx / mn;
-                neutral_[1] = my / mn;
-                neutral_[2] = mz / mn;
-            }
+            if (mn > 0) setNeutral(mx / mn, my / mn, mz / mn);
         }
         return;
     }
 
-    const float tx = a.x / norm - neutral_[0];
-    const float ty = a.y / norm - neutral_[1];
+    // Tilt = current gravity direction projected onto the neutral tangent
+    // basis (zero at neutral, ~sin of the tilt angle in every direction).
+    const float gx = a.x / norm, gy = a.y / norm, gz = a.z / norm;
+    const float tx = gx * eRight_[0] + gy * eRight_[1] + gz * eRight_[2];
+    const float ty = gx * eFwd_[0] + gy * eFwd_[1] + gz * eFwd_[2];
     const float dt = static_cast<float>(dtUs) * 1e-6f;
     accX_ += shape(tx) * tune_.rollSign * dt;
     accY_ += shape(ty) * tune_.pitchSign * dt;

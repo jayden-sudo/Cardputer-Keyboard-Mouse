@@ -17,6 +17,7 @@ void test_roundtrip() {
     s.clutchMode = 2;
     s.cursorSource = 1;
     s.bleSlot = 2;
+    s.brightness = 40;
     strcpy(s.bleName, "MyDeck");
 
     char buf[256];
@@ -33,7 +34,22 @@ void test_roundtrip() {
     TEST_ASSERT_EQUAL_UINT8(2, r.clutchMode);
     TEST_ASSERT_EQUAL_UINT8(1, r.cursorSource);
     TEST_ASSERT_EQUAL_UINT8(2, r.bleSlot);
+    TEST_ASSERT_EQUAL_UINT8(40, r.brightness);
     TEST_ASSERT_EQUAL_STRING("MyDeck", r.bleName);
+}
+
+void test_brightness_range() {
+    Settings s;
+    TEST_ASSERT_EQUAL_UINT8(80, s.brightness);  // default
+    // Out-of-range values keep the default; in-range values apply.
+    s.fromText("brightness=10\n");
+    TEST_ASSERT_EQUAL_UINT8(80, s.brightness);
+    s.fromText("brightness=150\n");
+    TEST_ASSERT_EQUAL_UINT8(80, s.brightness);
+    s.fromText("brightness=20\n");
+    TEST_ASSERT_EQUAL_UINT8(20, s.brightness);
+    s.fromText("brightness=100\n");
+    TEST_ASSERT_EQUAL_UINT8(100, s.brightness);
 }
 
 void test_tiny_buffer_returns_zero() {
@@ -107,6 +123,7 @@ void test_name_too_long_rejected() {
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_roundtrip);
+    RUN_TEST(test_brightness_range);
     RUN_TEST(test_tiny_buffer_returns_zero);
     RUN_TEST(test_garbage_input);
     RUN_TEST(test_unknown_keys_ignored);

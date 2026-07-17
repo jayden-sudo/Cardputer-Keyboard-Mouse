@@ -32,7 +32,7 @@ public:
 private:
     enum Item : uint8_t {
         ItTransport = 0, ItSlot, ItClearBonds, ItSens, ItClutch,
-        ItCursor, ItRecal, ItName, ItAbout, ItemCount
+        ItCursor, ItRecal, ItBright, ItName, ItAbout, ItemCount
     };
     enum class View : uint8_t { List, ConfirmTransport, ConfirmClear, About };
 

@@ -107,6 +107,7 @@ enquanto aberto). Navegue com `;` para cima, `.` para baixo, **Enter** seleciona
 | **Clutch mode** | padrão / segurar-para-mover / segurar-para-congelar / sempre ativo |
 | **Cursor source** | inclinação / teclas de seta |
 | **Recalibrate tilt** | mantenha imóvel sua pose neutra preferida por ~1 s |
+| **Brightness** | brilho da tela, 20-100% em passos de 20% (padrão 80%) |
 | **Device name** | alterna entre nomes predefinidos (texto livre: edite o arquivo de configurações) |
 | **About** | versão + backend de configurações |
 
@@ -150,6 +151,8 @@ depois. Este firmware nunca toca no **G5** e nunca apaga a NVS inteira.
 
 ## Dicas e solução de problemas
 
+- **A tela desliga após 20 s de inatividade** para economizar bateria — qualquer tecla,
+  clique ou inclinação a religa na hora. A entrada continua funcionando com a tela desligada.
 - **Mantenha o dispositivo imóvel por ~1 s ao ligar** — ele captura a pose neutra
   (a tela mostra *CALIBRATING*). Sempre que o movimento do cursor é ativado, a pose
   daquele momento vira o novo centro, então o cursor nunca deriva sozinho.

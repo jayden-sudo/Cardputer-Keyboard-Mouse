@@ -41,9 +41,10 @@ size_t Settings::toText(char* buf, size_t cap) const {
                            "clutch_mode=%u\n"
                            "cursor_source=%u\n"
                            "ble_slot=%u\n"
+                           "brightness=%u\n"
                            "ble_name=%s\n",
                            version, transport, inputMode, sensLevel,
-                           clutchMode, cursorSource, bleSlot, bleName);
+                           clutchMode, cursorSource, bleSlot, brightness, bleName);
     if (n < 0 || static_cast<size_t>(n) >= cap) return 0;
     return static_cast<size_t>(n);
 }
@@ -81,6 +82,8 @@ bool Settings::fromText(const char* buf) {
                 any |= applyRanged(cursorSource, v, vlen, 0, 1);
             } else if (keyIs(k, klen, "ble_slot")) {
                 any |= applyRanged(bleSlot, v, vlen, 0, 2);
+            } else if (keyIs(k, klen, "brightness")) {
+                any |= applyRanged(brightness, v, vlen, 20, 100);
             } else if (keyIs(k, klen, "ble_name")) {
                 if (vlen > 0 && vlen < sizeof(bleName)) {
                     bool printable = true;

@@ -51,6 +51,18 @@ long totalDy(MouseEngine& e, float ty, int n) {
     return sum;
 }
 
+// Feed n identical samples of an arbitrary pose and sum both deltas.
+void sumDeltas(MouseEngine& e, float x, float y, float z, int n, long& sdx, long& sdy) {
+    sdx = sdy = 0;
+    for (int i = 0; i < n; ++i) {
+        e.feedAccel({x, y, z}, kDtUs);
+        int8_t dx = 0, dy = 0;
+        e.takeDelta(dx, dy);
+        sdx += dx;
+        sdy += dy;
+    }
+}
+
 void test_calibration_captures_neutral() {
     MouseEngine e;
     e.configure(MouseTuning{});
@@ -195,6 +207,68 @@ void test_engage_recenters_on_current_pose() {
     TEST_ASSERT_TRUE(labs(totalDx(e, 0.55f, 100)) > 0);
 }
 
+// Upright grip (top edge up, gravity on +Y): pitch must be first order with
+// distinguishable signs — the naive x/y readout only sees a second-order,
+// always-positive cos term here and the cursor could not move up at all.
+void test_vertical_grip_pitch_first_order() {
+    MouseEngine e;
+    e.configure(MouseTuning{});
+    calibrate(e, 0, 1.0f, 0);
+    long dx = 0, dy = 0;
+    // Holding the neutral pose: still.
+    sumDeltas(e, 0, 1.0f, 0, 200, dx, dy);
+    TEST_ASSERT_EQUAL(0, dx);
+    TEST_ASSERT_EQUAL(0, dy);
+    // Dip the top edge away from the user (rotate back toward flat).
+    sumDeltas(e, 0, 0.954f, 0.3f, 100, dx, dy);
+    TEST_ASSERT_TRUE(dy < 0);  // cursor up, same as the flat-grip motion
+    // Pull the top edge toward the user (past vertical).
+    sumDeltas(e, 0, 0.954f, -0.3f, 100, dx, dy);
+    TEST_ASSERT_TRUE(dy > 0);  // cursor down
+}
+
+// The same physical tilt angle must produce the same speed in every grip
+// (cross-grip hand-feel consistency).
+void test_vertical_grip_matches_flat_speed() {
+    MouseEngine flat, vert;
+    flat.configure(MouseTuning{});
+    vert.configure(MouseTuning{});
+    calibrate(flat);
+    calibrate(vert, 0, 1.0f, 0);
+    const long dFlat = totalDy(flat, -0.3f, 200);      // flat: top edge dipped
+    long dx = 0, dVert = 0;
+    sumDeltas(vert, 0, 0.954f, 0.3f, 200, dx, dVert);  // upright: top edge dipped
+    TEST_ASSERT_TRUE(dFlat < 0 && dVert < 0);
+    TEST_ASSERT_TRUE(labs(dFlat - dVert) <= 2);
+}
+
+// Upright grip: steering (dipping the left/right edge) moves x only.
+void test_vertical_grip_steering_moves_x() {
+    MouseEngine e;
+    e.configure(MouseTuning{});
+    calibrate(e, 0, 1.0f, 0);
+    long dx = 0, dy = 0;
+    sumDeltas(e, 0.3f, 0.954f, 0, 100, dx, dy);  // left edge lower
+    TEST_ASSERT_TRUE(dx < 0);                    // cursor left, same as flat grip
+    TEST_ASSERT_EQUAL(0, dy);
+}
+
+// Device resting on its side (device X vertical): the e_right anchor
+// degenerates and the basis must rebuild from device Y instead — both axes
+// keep responding, no NaN poisoning.
+void test_side_grip_anchor_fallback() {
+    MouseEngine e;
+    e.configure(MouseTuning{});
+    calibrate(e, 1.0f, 0, 0);
+    long dx = 0, dy = 0;
+    sumDeltas(e, 0.954f, 0.3f, 0, 100, dx, dy);  // pitch around the Y anchor
+    TEST_ASSERT_TRUE(dy != 0);
+    TEST_ASSERT_EQUAL(0, dx);
+    sumDeltas(e, 0.954f, 0, 0.3f, 100, dx, dy);  // tilt on the rebuilt right axis
+    TEST_ASSERT_TRUE(dx != 0);
+    TEST_ASSERT_EQUAL(0, dy);
+}
+
 void test_request_recalibration_moves_neutral() {
     MouseEngine e;
     e.configure(MouseTuning{});
@@ -224,6 +298,10 @@ int main(int, char**) {
     RUN_TEST(test_move_disabled_discards);
     RUN_TEST(test_shake_samples_ignored);
     RUN_TEST(test_engage_recenters_on_current_pose);
+    RUN_TEST(test_vertical_grip_pitch_first_order);
+    RUN_TEST(test_vertical_grip_matches_flat_speed);
+    RUN_TEST(test_vertical_grip_steering_moves_x);
+    RUN_TEST(test_side_grip_anchor_fallback);
     RUN_TEST(test_request_recalibration_moves_neutral);
     return UNITY_END();
 }
