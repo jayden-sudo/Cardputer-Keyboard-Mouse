@@ -1,0 +1,118 @@
+#include <unity.h>
+
+#include <cstring>
+
+#include "../../src/core/settings.h"
+
+void setUp() {}
+void tearDown() {}
+
+namespace {
+
+void test_roundtrip() {
+    Settings s;
+    s.transport = 1;
+    s.inputMode = 0;
+    s.sensLevel = 5;
+    s.clutchMode = 2;
+    s.cursorSource = 1;
+    s.bleSlot = 2;
+    strcpy(s.bleName, "MyDeck");
+
+    char buf[256];
+    const size_t n = s.toText(buf, sizeof(buf));
+    TEST_ASSERT_TRUE(n > 0);
+    TEST_ASSERT_EQUAL(n, strlen(buf));
+
+    Settings r;
+    TEST_ASSERT_TRUE(r.fromText(buf));
+    TEST_ASSERT_EQUAL_UINT8(s.version, r.version);
+    TEST_ASSERT_EQUAL_UINT8(1, r.transport);
+    TEST_ASSERT_EQUAL_UINT8(0, r.inputMode);
+    TEST_ASSERT_EQUAL_UINT8(5, r.sensLevel);
+    TEST_ASSERT_EQUAL_UINT8(2, r.clutchMode);
+    TEST_ASSERT_EQUAL_UINT8(1, r.cursorSource);
+    TEST_ASSERT_EQUAL_UINT8(2, r.bleSlot);
+    TEST_ASSERT_EQUAL_STRING("MyDeck", r.bleName);
+}
+
+void test_tiny_buffer_returns_zero() {
+    Settings s;
+    char buf[8];
+    TEST_ASSERT_EQUAL(0, static_cast<int>(s.toText(buf, sizeof(buf))));
+}
+
+void test_garbage_input() {
+    Settings s;
+    TEST_ASSERT_FALSE(s.fromText("total garbage, no keys at all"));
+    // Everything stays at defaults.
+    TEST_ASSERT_EQUAL_UINT8(0, s.transport);
+    TEST_ASSERT_EQUAL_UINT8(2, s.inputMode);
+    TEST_ASSERT_EQUAL_UINT8(3, s.sensLevel);
+    TEST_ASSERT_EQUAL_STRING("Cardputer-Keyboard-Mouse", s.bleName);
+
+    TEST_ASSERT_FALSE(s.fromText(""));
+    TEST_ASSERT_FALSE(s.fromText(nullptr));
+}
+
+void test_unknown_keys_ignored() {
+    Settings s;
+    TEST_ASSERT_TRUE(s.fromText("bogus=42\ntransport=1\nfuture_option=yes\n"));
+    TEST_ASSERT_EQUAL_UINT8(1, s.transport);
+    TEST_ASSERT_EQUAL_UINT8(2, s.inputMode);  // untouched default
+}
+
+void test_bad_values_fall_back_to_defaults() {
+    Settings s;
+    TEST_ASSERT_TRUE(s.fromText(
+        "transport=9\n"        // out of range
+        "input_mode=abc\n"     // not a number
+        "sens_level=0\n"       // out of range (1..5)
+        "clutch_mode=2\n"      // valid
+        "ble_slot=-1\n"        // out of range
+        "ble_name=\n"));       // empty -> keep default
+    TEST_ASSERT_EQUAL_UINT8(0, s.transport);
+    TEST_ASSERT_EQUAL_UINT8(2, s.inputMode);
+    TEST_ASSERT_EQUAL_UINT8(3, s.sensLevel);
+    TEST_ASSERT_EQUAL_UINT8(2, s.clutchMode);
+    TEST_ASSERT_EQUAL_UINT8(0, s.bleSlot);
+    TEST_ASSERT_EQUAL_STRING("Cardputer-Keyboard-Mouse", s.bleName);
+}
+
+void test_version_field_tolerant() {
+    Settings s;
+    TEST_ASSERT_TRUE(s.fromText("version=7\nsens_level=4\n"));
+    TEST_ASSERT_EQUAL_UINT8(7, s.version);   // future version accepted, values still parsed
+    TEST_ASSERT_EQUAL_UINT8(4, s.sensLevel);
+}
+
+void test_crlf_and_spaces() {
+    Settings s;
+    TEST_ASSERT_TRUE(s.fromText("transport=1\r\nble_slot=2\r\n"));
+    TEST_ASSERT_EQUAL_UINT8(1, s.transport);
+    TEST_ASSERT_EQUAL_UINT8(2, s.bleSlot);
+}
+
+void test_name_too_long_rejected() {
+    Settings s;
+    char line[128] = "ble_name=";
+    for (int i = 0; i < 40; ++i) strcat(line, "x");
+    strcat(line, "\n");
+    s.fromText(line);
+    TEST_ASSERT_EQUAL_STRING("Cardputer-Keyboard-Mouse", s.bleName);
+}
+
+} // namespace
+
+int main(int, char**) {
+    UNITY_BEGIN();
+    RUN_TEST(test_roundtrip);
+    RUN_TEST(test_tiny_buffer_returns_zero);
+    RUN_TEST(test_garbage_input);
+    RUN_TEST(test_unknown_keys_ignored);
+    RUN_TEST(test_bad_values_fall_back_to_defaults);
+    RUN_TEST(test_version_field_tolerant);
+    RUN_TEST(test_crlf_and_spaces);
+    RUN_TEST(test_name_too_long_rejected);
+    return UNITY_END();
+}

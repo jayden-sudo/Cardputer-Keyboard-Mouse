@@ -1,0 +1,247 @@
+// Cardputer-Keyboard-Mouse — assembly root and main loop (guide §9).
+// Single cooperative task: ALL I2C access (keyboard / IMU / battery) happens
+// here; transport callbacks only set flags (shared-bus rule, reference §12.2).
+#include <M5Cardputer.h>
+
+#include "core/input_router.h"
+#include "core/key_state_tracker.h"
+#include "core/mouse_engine.h"
+#include "core/settings.h"
+#include "drivers/display_m5.h"
+#include "drivers/hid_ble.h"
+#include "drivers/hid_usb.h"
+#include "drivers/imu_cardputer.h"
+#include "drivers/keys_cardputer.h"
+#include "drivers/settings_store.h"
+#include "ui/menu.h"
+#include "ui/status_bar.h"
+
+namespace {
+
+Settings        settings;
+SettingsStore   store;
+KeysCardputer   keySource;
+ImuCardputer    imuSource;
+MouseEngine     mouseEngine;
+KeyStateTracker tracker;
+InputRouter     router;
+DisplayM5       display;
+StatusBar       statusBar;
+UsbHidTransport usbTransport;
+BleHidTransport bleTransport;
+IHidTransport*  transport = nullptr;
+
+bool imuOk = false;
+volatile bool capsLock = false;
+int batteryPct = -1;
+
+// Deferred (debounced) settings save: coalesce bursts of menu changes.
+bool     savePending = false;
+uint32_t saveRequestMs = 0;
+constexpr uint32_t kSaveDebounceMs = 500;
+
+void scheduleSave() {
+    savePending = true;
+    saveRequestMs = millis();
+}
+
+MouseTuning makeTuning(const Settings& s) {
+    MouseTuning t;
+    t.sensLevel = s.sensLevel;
+    return t;
+}
+
+void ledCallback(uint8_t leds, void*) {
+    capsLock = (leds & 0x02) != 0;  // bit1 = CapsLock (D6)
+}
+
+// ---- menu host: apply settings changes -------------------------------------
+
+class HostImpl : public MenuHost {
+public:
+    void onTransportChange(uint8_t t) override {
+        settings.transport = t;
+        store.save(settings);  // synchronous: we reboot right away (D1)
+        delay(100);
+        ESP.restart();
+    }
+    void onSlotChange(uint8_t slot) override {
+        scheduleSave();
+        transport->switchHostSlot(slot);
+    }
+    void onClearBonds() override { transport->clearBonding(); }
+    void onSettingsChanged() override {
+        mouseEngine.configure(makeTuning(settings));
+        scheduleSave();
+    }
+    void onRecalibrate() override { mouseEngine.requestRecalibration(); }
+    const char* backendName() const override { return store.backendName(); }
+};
+
+HostImpl menuHost;
+Menu     menu(settings, menuHost);
+
+// ---- BtnA: short press is routed as a click, >=700 ms toggles the menu -----
+
+constexpr uint32_t kMenuHoldMs = 700;
+bool     btnPrev = false;
+bool     btnLongFired = false;
+uint32_t btnDownMs = 0;
+
+// Router suspension (D11) is synced to menu.isOpen() every loop iteration in
+// loop(): the menu also closes itself (back key, Recalibrate), not only here.
+void toggleMenu() {
+    if (menu.isOpen()) menu.close(); else menu.open();
+}
+
+// ---- UI tick (10 Hz) --------------------------------------------------------
+
+bool menuWasOpen = false;
+
+void uiTick() {
+    if (menu.isOpen()) {
+        menuWasOpen = true;
+        menu.draw(display);
+        return;
+    }
+    if (menuWasOpen) {
+        menuWasOpen = false;
+        statusBar.invalidate();  // repaint over the menu even if the model is unchanged
+    }
+    StatusBar::Model m;
+    m.usb = (settings.transport == 1);
+    m.slot = transport->hostSlot();
+    if (transport->connected()) {
+        m.connState = 2;
+    } else if (!m.usb && bleTransport.advertising()) {
+        m.connState = 1;
+    } else {
+        m.connState = 0;
+    }
+    m.mode = static_cast<uint8_t>(router.mode());
+    m.caps = capsLock;
+    m.sens = settings.sensLevel;
+    m.battery = batteryPct;
+    m.calibrated = mouseEngine.calibrated();
+    m.moveEnabled = router.cursorMoveEnabled();
+    m.arrowSource = router.arrowSourceActive();
+    m.imuFailed = !imuOk;
+    statusBar.setModel(m);
+    statusBar.draw(display);
+}
+
+// Simple periodic scheduler helper (guide §9).
+bool elapsed(uint32_t now, uint32_t& last, uint32_t interval) {
+    if (now - last >= interval) {
+        last = now;
+        return true;
+    }
+    return false;
+}
+
+uint32_t tImu = 0, tHid = 0, tUi = 0, tBat = 0, tBleBat = 0;
+uint32_t lastImuUs = 0;
+
+} // namespace
+
+void setup() {
+    auto cfg = M5.config();
+    M5Cardputer.begin(cfg, true);
+
+    display.begin();
+    store.begin();
+    store.load(settings);  // failure leaves defaults
+
+    imuOk = imuSource.begin();
+    if (!imuOk) router.forceArrowSource(true);  // D14 fallback
+    mouseEngine.configure(makeTuning(settings));
+    router.attach(&mouseEngine, &settings);
+
+    // D1: only one HID channel is driven. The USB HID interfaces always exist
+    // in the descriptor (global construction), but NimBLE is only brought up
+    // in BLE mode and USB HID is only fed in USB mode.
+    if (settings.transport == 1) {
+        usbTransport.begin(settings);
+        transport = &usbTransport;
+    } else {
+        bleTransport.begin(settings);
+        transport = &bleTransport;
+    }
+    transport->onLed(ledCallback, nullptr);
+
+    batteryPct = M5Cardputer.Power.getBatteryLevel();
+    uiTick();
+    log_i("Cardputer-Keyboard-Mouse up, transport=%s, IMU=%d, settings=%s",
+          settings.transport == 1 ? "USB" : "BLE", imuOk ? 1 : 0, store.backendName());
+}
+
+void loop() {
+    const uint32_t now = millis();
+
+    M5Cardputer.update();  // keyboard FIFO + BtnA (I2C, main task only)
+    keySource.poll();
+    tracker.update(keySource.pressedMask(), [&](KeyStateTracker::Event e) {
+        router.onKeyEvent(e.keyId, e.down);
+        if (menu.isOpen() && e.down) menu.handleKey(e.keyId);
+    });
+
+    // BtnA: router sees the raw level (short press = click); a >=700 ms hold
+    // toggles the settings menu once per press.
+    const bool btnDown = M5Cardputer.BtnA.isPressed();
+    router.onButtonA(btnDown);
+    if (btnDown && !btnPrev) {
+        btnDownMs = now;
+        btnLongFired = false;
+    }
+    if (btnDown && !btnLongFired && now - btnDownMs >= kMenuHoldMs) {
+        btnLongFired = true;
+        toggleMenu();
+    }
+    btnPrev = btnDown;
+
+    // D11: mute HID while the menu is open. Synced here (setSuspended is
+    // idempotent) because the menu closes itself on the back key / Recalibrate.
+    router.setSuspended(menu.isOpen());
+
+    // IMU sampling at ~200 Hz (>= FR-9 100 Hz), polling only (no INT pin).
+    if (imuOk && elapsed(now, tImu, 5)) {
+        AccelSample a;
+        if (imuSource.readAccel(a)) {
+            const uint32_t nowUs = micros();
+            uint32_t dtUs = nowUs - lastImuUs;
+            lastImuUs = nowUs;
+            if (dtUs == 0 || dtUs > 50000) dtUs = 5000;  // first sample / hiccup guard
+            mouseEngine.feedAccel(a, dtUs);
+        }
+    }
+
+    // HID collect at 250 Hz: USB sends nearly every tick, BLE is throttled by
+    // the connection interval. Key reports must not be lost -> retry; mouse
+    // deltas may drop (state is corrected by the next frame).
+    if (elapsed(now, tHid, 4)) {
+        auto out = router.collect(now);
+        if (out.kbDirty && !transport->sendKeyboard(out.kb)) router.keepKbDirty();
+        if (out.msDirty) transport->sendMouse(out.ms);
+    }
+
+    if (elapsed(now, tUi, 100)) uiTick();
+
+    if (elapsed(now, tBat, 5000)) {
+        batteryPct = M5Cardputer.Power.getBatteryLevel();
+    }
+    if (settings.transport != 1 && elapsed(now, tBleBat, 60000)) {
+        bleTransport.setBatteryLevel(batteryPct < 0 ? 100 : static_cast<uint8_t>(batteryPct));
+    }
+
+    // Persist the last input mode (FR-16 + FR-17) and debounced saves.
+    if (static_cast<uint8_t>(router.mode()) != settings.inputMode) {
+        settings.inputMode = static_cast<uint8_t>(router.mode());
+        scheduleSave();
+    }
+    if (savePending && now - saveRequestMs >= kSaveDebounceMs) {
+        savePending = false;
+        store.save(settings);
+    }
+
+    delay(1);  // yield, keeps the loop ~1 kHz
+}
