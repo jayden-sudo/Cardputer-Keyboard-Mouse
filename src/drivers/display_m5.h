@@ -20,6 +20,7 @@ public:
 
     int  width() const override { return w_; }
     int  height() const override { return h_; }
+    void setLanguage(Language language) override;
     void clear(uint16_t rgb565) override;
     void fillRect(int x, int y, int w, int h, uint16_t c) override;
     void drawText(int x, int y, const char* s, uint16_t c, uint8_t size) override;

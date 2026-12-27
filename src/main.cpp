@@ -129,6 +129,7 @@ void uiTick() {
         statusBar.invalidate();  // repaint over the menu even if the model is unchanged
     }
     StatusBar::Model m;
+    m.language = settings.language;
     m.usb = (settings.transport == 1);
     m.slot = transport->hostSlot();
     if (transport->connected()) {

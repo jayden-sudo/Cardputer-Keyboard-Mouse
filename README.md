@@ -100,8 +100,9 @@ Navigate with `;` up, `.` down, **Enter** select, `` ` `` / **Backspace** back.
 | Item | What it does |
 | :-- | :-- |
 | **Transport** | BLE / USB (saves and reboots) |
+| **Language** | Press Enter to cycle the display language. The choice is saved automatically. The keyboard keeps its US layout. |
 | **BLE host slot** | 1 / 2 / 3 — each slot is its own Bluetooth identity |
-| **Clear pairing** | removes the bonds of **all 3 slots** — also remove the device on the hosts |
+| **Clear pairing** (BLE) | removes the bonds of **all 3 slots** — also remove the device on the hosts |
 | **Sensitivity** | tilt cursor speed, 1–5 |
 | **Clutch mode** | default / hold-to-move / hold-to-freeze / always-on |
 | **Cursor source** | tilt / arrow keys |
@@ -114,11 +115,17 @@ Settings are stored in **`/kbmouse/settings.txt`** on the TF card (plain
 `key=value`, safe to hand-edit), with fallback to internal flash when no card
 is present.
 
+The default is `language=en`. Replace `en` with `zh-CN`, `zh-TW`, `fr`, `it` or `pt` to change the display language.
+
 ## Flashing
 
 ### Pre-built images
 
+A pushed `vX.Y.Z` tag runs the native tests and publishes both images to [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases) after a successful build. Local builds show `dev` in About. To build both images locally, use an active Python 3.13 virtual environment, GNU Make and a C++17 compiler.
+
 ```bash
+python -m pip install -r requirements-build.txt
+make test
 make release
 ```
 
@@ -130,7 +137,7 @@ builds both distribution images into `release/`:
 | `Cardputer-Keyboard-Mouse-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool.py --chip esp32s3 write_flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
 ```
 
 ### Build from source (PlatformIO)

@@ -98,25 +98,32 @@
 
 | 項目 | 作用 |
 | :-- | :-- |
-| **Transport** | BLE / USB(儲存後重新啟動) |
-| **BLE host slot** | 1 / 2 / 3 — 每個插槽是獨立的藍牙身分 |
-| **Clear pairing** | 清除**全部 3 個插槽**的配對 — 記得也要在主機端移除本裝置 |
-| **Sensitivity** | 傾斜游標速度,1–5 |
-| **Clutch mode** | 預設 / 按住才移動 / 按住即凍結 / 常開 |
-| **Cursor source** | 傾斜 / 方向鍵 |
-| **Recalibrate tilt** | 以偏好的持握姿勢靜置約 1 秒 |
-| **Brightness** | 螢幕亮度,20%-100%,間距 20%(預設 80%) |
-| **Device name** | 循環切換預設名稱(自訂名稱:直接編輯設定檔) |
-| **About** | 版本 + 設定儲存後端 |
+| **連線方式** | BLE / USB(儲存後重新啟動) |
+| **語言** | 按 Enter 循環切換介面語言，自動儲存。鍵盤仍使用美式配置。 |
+| **藍牙插槽** | 1 / 2 / 3 — 每個插槽是獨立的藍牙身分 |
+| **清除配對** (BLE) | 清除**全部 3 個插槽**的配對 — 記得也要在主機端移除本裝置 |
+| **靈敏度** | 傾斜游標速度,1–5 |
+| **離合模式** | 預設 / 按住才移動 / 按住即凍結 / 常開 |
+| **游標控制** | 傾斜 / 方向鍵 |
+| **重新校正** | 以偏好的持握姿勢靜置約 1 秒 |
+| **亮度** | 螢幕亮度,20%-100%,間距 20%(預設 80%) |
+| **裝置名稱** | 循環切換預設名稱(自訂名稱:直接編輯設定檔) |
+| **關於** | 版本 + 設定儲存後端 |
 
 設定儲存在 TF 卡的 **`/kbmouse/settings.txt`**(純文字 `key=value`,
 可放心手動編輯);未插卡時退回使用內部 flash。
+
+預設值為 `language=en`，也可將 `en` 改為 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
 
 ## 燒錄
 
 ### 預先建置的映像
 
+推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將兩個映像檔發佈至 [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases)。本機建置的版本顯示為 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
+
 ```bash
+python -m pip install -r requirements-build.txt
+make test
 make release
 ```
 
@@ -128,7 +135,7 @@ make release
 | `Cardputer-Keyboard-Mouse-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
 
 ```bash
-esptool.py --chip esp32s3 write_flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
 ```
 
 ### 從原始碼建置(PlatformIO)

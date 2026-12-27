@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "translations.h"
 
 #include <cstdio>
 #include <cstring>
@@ -12,20 +13,19 @@ constexpr uint16_t kDim    = 0x8410;
 constexpr uint16_t kSelBg  = 0x0339;  // selection blue
 constexpr uint16_t kWarn   = 0xFD20;
 
-constexpr const char* kFirmwareVersion = "1.1.0";
-
-const char* kItemLabels[] = {
-    "Transport", "BLE host slot", "Clear pairing", "Sensitivity",
-    "Clutch mode", "Cursor source", "Recalibrate tilt", "Brightness",
-    "Device name", "About",
-};
+#ifdef CARDPUTER_VERSION
+#define STRINGIFY_IMPL(x) #x
+#define STRINGIFY(x) STRINGIFY_IMPL(x)
+constexpr const char* kFirmwareVersion = STRINGIFY(CARDPUTER_VERSION);
+#else
+constexpr const char* kFirmwareVersion = "dev";
+#endif
 
 // Device name presets (free-text editing is out of scope for v1; the TF-card
 // file can hold any name).
 const char* kNamePresets[] = {"Cardputer-Keyboard-Mouse", "Cardputer-KBM", "M5Cardputer HID"};
 constexpr uint8_t kNamePresetCount = 3;
 
-const char* kClutchNames[] = {"default", "hold-to-move", "hold-to-freeze", "always-on"};
 }
 
 void Menu::open() {
@@ -55,7 +55,9 @@ void Menu::handleKey(uint8_t keyId) {
             }
             return;
         case View::ConfirmClear:
-            if (keyId == keyid::Enter) {
+            if (settings_.transport == 1) {
+                view_ = View::List;
+            } else if (keyId == keyid::Enter) {
                 host_.onClearBonds();
                 view_ = View::List;
             } else if (back) {
@@ -86,6 +88,11 @@ void Menu::activate() {
     switch (sel_) {
         case ItTransport:
             view_ = View::ConfirmTransport;
+            break;
+        case ItLanguage:
+            settings_.language = static_cast<Language>(
+                (static_cast<unsigned>(settings_.language) + 1) % static_cast<unsigned>(Language::Count));
+            host_.onSettingsChanged();
             break;
         case ItSlot:
             settings_.bleSlot = (settings_.bleSlot + 1) % 3;
@@ -142,10 +149,11 @@ void Menu::activate() {
 void Menu::formatValue(uint8_t item, char* buf, unsigned cap) const {
     switch (item) {
         case ItTransport: snprintf(buf, cap, "%s", settings_.transport == 1 ? "USB" : "BLE"); break;
+        case ItLanguage:  snprintf(buf, cap, "%s", ui::languageName(settings_.language)); break;
         case ItSlot:      snprintf(buf, cap, "%u", settings_.bleSlot + 1); break;
         case ItSens:      snprintf(buf, cap, "%u", settings_.sensLevel); break;
-        case ItClutch:    snprintf(buf, cap, "%s", kClutchNames[settings_.clutchMode <= 3 ? settings_.clutchMode : 0]); break;
-        case ItCursor:    snprintf(buf, cap, "%s", settings_.cursorSource == 0 ? "IMU" : "arrows"); break;
+        case ItClutch:    snprintf(buf, cap, "%s", ui::clutch[settings_.clutchMode <= 3 ? settings_.clutchMode : 0](settings_.language)); break;
+        case ItCursor:    snprintf(buf, cap, "%s", settings_.cursorSource == 0 ? "IMU" : ui::arrows(settings_.language)); break;
         case ItBright:    snprintf(buf, cap, "%u%%", settings_.brightness); break;
         case ItName:      snprintf(buf, cap, "%.14s", settings_.bleName); break;
         default:          buf[0] = '\0'; break;
@@ -156,56 +164,47 @@ void Menu::draw(IDisplay& d) {
     if (!open_ || !dirty_) return;
     dirty_ = false;
 
+    const auto lang = settings_.language;
+    d.setLanguage(lang);
     d.clear(kBg);
+    char buf[64];
 
     if (view_ == View::ConfirmTransport) {
-        d.drawText(8, 20, "Switch transport?", kText, 2);
-        char buf[40];
-        snprintf(buf, sizeof(buf), "%s -> %s", settings_.transport == 1 ? "USB" : "BLE",
-                 settings_.transport == 1 ? "BLE" : "USB");
-        d.drawText(8, 52, buf, kWarn, 2);
-        d.drawText(8, 90, "Saves and reboots the device.", kDim, 1);
-        d.drawText(8, 112, "Enter = yes    ` / BS = cancel", kText, 1);
-        d.flush();
-        return;
-    }
-    if (view_ == View::ConfirmClear) {
-        d.drawText(8, 20, "Clear pairing?", kText, 2);
-        d.drawText(8, 52, "Removes bonds of ALL 3 slots", kWarn, 1);
-        d.drawText(8, 66, "(NimBLE stores them together).", kWarn, 1);
-        d.drawText(8, 112, "Enter = yes    ` / BS = cancel", kText, 1);
-        d.flush();
-        return;
-    }
-    if (view_ == View::About) {
-        d.drawText(8, 16, "Cardputer-Keyboard-Mouse", kText, 1);
-        char buf[40];
-        snprintf(buf, sizeof(buf), "Version: %s", kFirmwareVersion);
-        d.drawText(8, 34, buf, kDim, 1);
-        snprintf(buf, sizeof(buf), "Settings backend: %s", host_.backendName());
-        d.drawText(8, 48, buf, kDim, 1);
-        d.drawText(8, 62, "USB/BLE emergency keyboard+mouse", kDim, 1);
-        d.drawText(8, 76, "for M5Stack Cardputer Adv", kDim, 1);
-        // Repo URL: too long for one 240 px line at size 1, split after the user.
-        d.drawText(8, 90, "github.com/jayden-sudo/", kDim, 1);
-        d.drawText(8, 100, "    Cardputer-Keyboard-Mouse", kDim, 1);
-        d.drawText(8, 112, "any key = back", kText, 1);
-        d.flush();
-        return;
-    }
+        d.drawText(8, 12, ui::change(lang), kText, 2);
+        d.drawText(8, 48, settings_.transport == 1 ? "USB -> BLE" : "BLE -> USB", kWarn, 2);
+        d.drawText(8, 84, ui::reboot(lang), kDim, 1);
+        d.drawText(8, 112, ui::confirm(lang), kText, 1);
+    } else if (view_ == View::ConfirmClear) {
+        const bool usb = settings_.transport == 1;
+        d.drawText(8, 16, ui::clear(lang), kText, 2);
+        d.drawText(8, 56, usb ? ui::bleOnly(lang) : ui::allSlots(lang), kWarn, 1);
+        d.drawText(8, 112, usb ? ui::back(lang) : ui::confirm(lang), kText, 1);
+    } else if (view_ == View::About) {
+        d.drawText(8, 12, ui::items[ItAbout](lang), kText, 2);
+        d.drawText(8, 46, "Cardputer-Keyboard-Mouse", kText, 1);
+        snprintf(buf, sizeof(buf), "%s %s", ui::version(lang), kFirmwareVersion);
+        d.drawText(8, 66, buf, kDim, 1);
+        snprintf(buf, sizeof(buf), "%s  %s", ui::storage(lang), host_.backendName());
+        d.drawText(8, 83, buf, kDim, 1);
+        d.drawText(8, 112, ui::back(lang), kText, 1);
+    } else {
+        static_assert(sizeof(ui::items) / sizeof(*ui::items) == ItemCount);
+        d.fillRect(0, 0, d.width(), 17, kSelBg);
+        snprintf(buf, sizeof(buf), "%s  %u/%u", ui::settings(lang), sel_ + 1, ItemCount);
+        d.drawText(4, 2, buf, kText, 1);
+        d.drawText(144, 2, "; .  Enter  BS", kDim, 1);
 
-    // List view.
-    d.fillRect(0, 0, d.width(), 14, kSelBg);
-    d.drawText(4, 3, "SETTINGS   ;/. move  Enter  `/BS back", kText, 1);
-
-    const int rowH = 11;  // 10 rows + header must fit the 135 px panel
-    char val[24];
-    for (uint8_t i = 0; i < ItemCount; ++i) {
-        const int y = 16 + i * rowH;
-        if (i == sel_) d.fillRect(0, y - 1, d.width(), rowH, kSelBg);
-        d.drawText(6, y + 1, kItemLabels[i], kText, 1);
-        formatValue(i, val, sizeof(val));
-        d.drawText(150, y + 1, val, i == sel_ ? kText : kDim, 1);
+        // Seven 16-pixel rows leave room for the CJK font and the header.
+        constexpr int visible = 7;
+        int first = sel_ < visible / 2 ? 0 : sel_ - visible / 2;
+        if (first + visible > ItemCount) first = ItemCount - visible;
+        for (int i = first; i < first + visible; ++i) {
+            const int y = 20 + (i - first) * 16;
+            if (i == sel_) d.fillRect(0, y - 2, d.width(), 16, kSelBg);
+            formatValue(i, buf, sizeof(buf));
+            d.drawText(5, y, ui::items[i](lang), kText, 1);
+            d.drawText(145, y, buf, i == sel_ ? kWarn : kDim, 1);
+        }
     }
     d.flush();
 }

@@ -1,4 +1,5 @@
 #include "display_m5.h"
+#include "../core/settings.h"
 
 void DisplayM5::begin() {
     auto& lcd = M5Cardputer.Display;
@@ -24,6 +25,15 @@ void DisplayM5::wakePanel() {
 void DisplayM5::setBrightnessPct(uint8_t pct) {
     if (pct > 100) pct = 100;
     M5Cardputer.Display.setBrightness(static_cast<uint8_t>(pct * 255u / 100u));
+}
+
+void DisplayM5::setLanguage(Language language) {
+    // efontJA includes the accented Latin glyphs missing from efontCN/TW.
+    switch (language) {
+        case Language::Simplified:  gfx_->setFont(&fonts::efontCN_12); break;
+        case Language::Traditional: gfx_->setFont(&fonts::efontTW_12); break;
+        default:                    gfx_->setFont(&fonts::efontJA_12); break;
+    }
 }
 
 void DisplayM5::clear(uint16_t rgb565) {

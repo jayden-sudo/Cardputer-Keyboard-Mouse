@@ -2,12 +2,14 @@
 #include <cstdint>
 
 #include "../hal/i_display.h"
+#include "../core/settings.h"
 
 // Idle screen: 16px status strip (FR-14) + main area with the current mode
 // and hints. Redraws only when the model changed (10 Hz tick, guide §8.1).
 class StatusBar {
 public:
     struct Model {
+        Language language = Language::English;
         bool    usb = false;          // false = BLE
         uint8_t slot = 0;             // BLE slot 0..2
         uint8_t connState = 0;        // 0=idle, 1=advertising, 2=connected
@@ -23,7 +25,7 @@ public:
         // Member-wise: memcmp would also compare the struct's padding bytes,
         // which are indeterminate in stack-built instances -> spurious redraws.
         bool operator==(const Model& o) const {
-            return usb == o.usb && slot == o.slot && connState == o.connState &&
+            return language == o.language && usb == o.usb && slot == o.slot && connState == o.connState &&
                    mode == o.mode && caps == o.caps && sens == o.sens &&
                    battery == o.battery && calibrated == o.calibrated &&
                    moveEnabled == o.moveEnabled && arrowSource == o.arrowSource &&

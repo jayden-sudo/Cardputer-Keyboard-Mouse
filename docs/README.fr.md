@@ -101,26 +101,33 @@ que le menu est ouvert). Naviguez avec `;` haut, `.` bas, **Entrée** pour valid
 
 | Élément | Effet |
 | :-- | :-- |
-| **Transport** | BLE / USB (enregistre et redémarre) |
-| **BLE host slot** | 1 / 2 / 3 — chaque emplacement a sa propre identité Bluetooth |
-| **Clear pairing** | supprime les appairages des **3 emplacements** — supprimez aussi l'appareil côté hôtes |
-| **Sensitivity** | vitesse du curseur par inclinaison, 1–5 |
-| **Clutch mode** | défaut / maintenir pour bouger / maintenir pour figer / toujours actif |
-| **Cursor source** | inclinaison / touches fléchées |
-| **Recalibrate tilt** | maintenez immobile votre position neutre préférée pendant ~1 s |
-| **Brightness** | luminosité de l'écran, 20-100 % par pas de 20 % (80 % par défaut) |
-| **Device name** | fait défiler des préréglages (texte libre : éditez le fichier de réglages) |
-| **About** | version + backend de réglages |
+| **Connexion** | BLE / USB (enregistre et redémarre) |
+| **Langue** | Entrée change la langue et enregistre le choix. Le clavier conserve la disposition US. |
+| **Profil BLE** | 1 / 2 / 3 — chaque emplacement a sa propre identité Bluetooth |
+| **Effacer les liens** (BLE) | supprime les appairages des **3 emplacements** — supprimez aussi l'appareil côté hôtes |
+| **Sensibilité** | vitesse du curseur par inclinaison, 1–5 |
+| **Embrayage** | défaut / maintenir pour bouger / maintenir pour figer / toujours actif |
+| **Source du curseur** | inclinaison / touches fléchées |
+| **Recalibrer** | maintenez immobile votre position neutre préférée pendant ~1 s |
+| **Luminosité** | luminosité de l'écran, 20-100 % par pas de 20 % (80 % par défaut) |
+| **Nom de l'appareil** | fait défiler des préréglages (texte libre : éditez le fichier de réglages) |
+| **À propos** | version + backend de réglages |
 
 Les réglages sont stockés dans **`/kbmouse/settings.txt`** sur la carte TF (format
 `key=value`, modifiable à la main sans risque), avec repli sur la flash interne en
 l'absence de carte.
 
+Par défaut, `language=en`. Autres valeurs `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
+
 ## Flash
 
 ### Images précompilées
 
+Un tag `vX.Y.Z` lance les tests natifs puis la compilation. En cas de succès, les deux images sont publiées dans [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases). Pour compiler en local (version `dev`), activez un environnement virtuel Python 3.13 et installez GNU Make et un compilateur C++17.
+
 ```bash
+python -m pip install -r requirements-build.txt
+make test
 make release
 ```
 
@@ -132,7 +139,7 @@ compile les deux images de distribution dans `release/` :
 | `Cardputer-Keyboard-Mouse-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool.py --chip esp32s3 write_flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
 ```
 
 ### Compilation depuis les sources (PlatformIO)

@@ -1,6 +1,8 @@
 #include <unity.h>
 
+#include <cstdio>
 #include <cstring>
+#include <initializer_list>
 
 #include "../../src/core/settings.h"
 
@@ -36,6 +38,25 @@ void test_roundtrip() {
     TEST_ASSERT_EQUAL_UINT8(2, r.bleSlot);
     TEST_ASSERT_EQUAL_UINT8(40, r.brightness);
     TEST_ASSERT_EQUAL_STRING("MyDeck", r.bleName);
+}
+
+void test_language_and_legacy_settings() {
+    Settings s;
+    char buf[256];
+    for (const char* code : {"en", "zh-CN", "zh-TW", "fr", "it", "pt"}) {
+        snprintf(buf, sizeof(buf), "language=%s\r\n", code);
+        TEST_ASSERT_TRUE(s.fromText(buf));
+        TEST_ASSERT_EQUAL_STRING(code, languageCode(s.language));
+        TEST_ASSERT_TRUE(s.toText(buf, sizeof(buf)) > 0);
+        Settings restored;
+        TEST_ASSERT_TRUE(restored.fromText(buf));
+        TEST_ASSERT_EQUAL_STRING(code, languageCode(restored.language));
+    }
+    TEST_ASSERT_TRUE(s.fromText("transport=1\n"));
+    TEST_ASSERT_EQUAL_STRING("en", languageCode(s.language));
+    TEST_ASSERT_TRUE(s.fromText("language=unknown\ntransport=1\n"));
+    TEST_ASSERT_EQUAL_STRING("en", languageCode(s.language));
+    TEST_ASSERT_EQUAL_UINT8(1, s.transport);
 }
 
 void test_brightness_range() {
@@ -124,6 +145,7 @@ int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_roundtrip);
     RUN_TEST(test_brightness_range);
+    RUN_TEST(test_language_and_legacy_settings);
     RUN_TEST(test_tiny_buffer_returns_zero);
     RUN_TEST(test_garbage_input);
     RUN_TEST(test_unknown_keys_ignored);

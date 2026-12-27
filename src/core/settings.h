@@ -2,6 +2,9 @@
 #include <cstddef>
 #include <cstdint>
 
+enum class Language : uint8_t { English, Simplified, Traditional, French, Italian, Portuguese, Count };
+const char* languageCode(Language language);
+
 // Persisted user settings (guide §5.6). Plain "key=value\n" text so users can
 // hand-edit the file on the TF card; no JSON library in core.
 struct Settings {
@@ -13,6 +16,7 @@ struct Settings {
     uint8_t cursorSource = 0;   // 0=IMU air-mouse, 1=arrow keys (FR-13 / D14)
     uint8_t bleSlot      = 0;   // 0..2
     uint8_t brightness   = 80;  // screen backlight percent, 20..100 (menu steps by 20)
+    Language language    = Language::English;
     char    bleName[32]  = "Cardputer-Keyboard-Mouse";
 
     // Serialize as key=value lines. Returns bytes written (excluding the NUL

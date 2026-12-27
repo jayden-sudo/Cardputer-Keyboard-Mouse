@@ -18,8 +18,9 @@ BUILD_DIR   := .pio/build/$(ENV)
 RELEASE_DIR := release
 
 PIO       ?= $(shell command -v pio 2>/dev/null || echo $(HOME)/.platformio/penv/bin/pio)
-ESPTOOL   ?= $(HOME)/.platformio/penv/bin/python -m esptool
-BOOT_APP0 := $(HOME)/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
+ESPTOOL   ?= $(shell command -v esptool 2>/dev/null || echo $(HOME)/.platformio/penv/bin/esptool)
+PLATFORMIO_CORE_DIR ?= $(HOME)/.platformio
+BOOT_APP0 := $(PLATFORMIO_CORE_DIR)/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin
 
 FULL_BIN := $(RELEASE_DIR)/$(PROJECT)-full.bin
 APP_BIN  := $(RELEASE_DIR)/$(PROJECT)-app.bin
@@ -40,7 +41,7 @@ release: build
 	$(ESPTOOL) --chip esp32s3 merge-bin -o $(FULL_BIN) \
 		0x0     $(BUILD_DIR)/bootloader.bin \
 		0x8000  $(BUILD_DIR)/partitions.bin \
-		0xe000  $(BOOT_APP0) \
+		0xe000  "$(BOOT_APP0)" \
 		0x10000 $(BUILD_DIR)/firmware.bin
 	cp $(BUILD_DIR)/firmware.bin $(APP_BIN)
 	@echo
