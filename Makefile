@@ -34,6 +34,12 @@ define package
 	cp "$(PLATFORMIO_BUILD_DIR)/$(2)/firmware.bin" "$(RELEASE_DIR)/$(PROJECT)-$(1)-app.bin"
 endef
 
+# CI supplies the release tag. Local packages identify their source revision.
+REVISION := $(shell git rev-parse --short=7 HEAD 2>/dev/null)
+ifneq ($(REVISION),)
+release: export PLATFORMIO_BUILD_SRC_FLAGS ?= -DCARDPUTER_VERSION=dev-$(REVISION)
+endif
+
 release: build
 	"$(PIO)" run -e $(ENV)-standard
 	mkdir -p "$(RELEASE_DIR)"

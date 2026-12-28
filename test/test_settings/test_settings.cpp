@@ -51,12 +51,12 @@ void test_dictation_legacy_range_and_capacity() {
     TEST_ASSERT_EQUAL_UINT8(1, s.dictation);
     TEST_ASSERT_TRUE(s.fromText("version=1\ntransport=1\n"));
     TEST_ASSERT_EQUAL_UINT8(0, s.dictation);
-    for (const char* line : {"dictation=-1", "dictation=4", "dictation=x", "dictation="}) {
+    for (const char* line : {"dictation=-1", "dictation=5", "usb_mic=2", "dictation=x", "dictation="}) {
         TEST_ASSERT_FALSE(s.fromText(line));
         TEST_ASSERT_EQUAL_UINT8(0, s.dictation);
     }
     TEST_ASSERT_TRUE(s.fromText("dictation=0"));
-    TEST_ASSERT_TRUE(s.fromText("dictation=3"));
+    TEST_ASSERT_TRUE(s.fromText("dictation=4\nusb_mic=1"));
     s.version = 255;
     s.brightness = 100;
     s.language = Language::Simplified;
@@ -65,7 +65,8 @@ void test_dictation_legacy_range_and_capacity() {
     TEST_ASSERT_TRUE(s.toText(buf, sizeof(buf)) > 0);
     Settings restored;
     TEST_ASSERT_TRUE(restored.fromText(buf));
-    TEST_ASSERT_EQUAL_UINT8(3, restored.dictation);
+    TEST_ASSERT_EQUAL_UINT8(4, restored.dictation);
+    TEST_ASSERT_EQUAL_UINT8(1, restored.usbMic);
     TEST_ASSERT_EQUAL_STRING(s.bleName, restored.bleName);
 }
 

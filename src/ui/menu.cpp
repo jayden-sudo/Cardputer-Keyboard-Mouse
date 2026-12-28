@@ -66,6 +66,16 @@ void Menu::handleKey(uint8_t keyId) {
         case View::IrFiles:
             handleRemote(keyId, back);
             return;
+        case View::ConfirmMic:
+            if (keyId == keyid::Enter) {
+                settings_.usbMic ^= 1;
+                if (settings_.transport == 1) host_.onTransportChange(1);
+                else host_.onSettingsChanged();
+                view_ = View::List;
+            } else if (back) {
+                view_ = View::List;
+            }
+            return;
         case View::ConfirmTransport:
             if (keyId == keyid::Enter) {
                 host_.onTransportChange(settings_.transport == 0 ? 1 : 0);  // reboots
@@ -125,8 +135,11 @@ void Menu::activate() {
             if (!fromFile_) ui::preset::devices[preset_].load(remote_, settings_.language);
             break;
         case ItDictation:
-            settings_.dictation = (settings_.dictation + 1) % 4;
+            settings_.dictation = (settings_.dictation + 1) % 5;
             host_.onSettingsChanged();
+            break;
+        case ItUsbMic:
+            view_ = View::ConfirmMic;
             break;
         case ItSens:
             settings_.sensLevel = settings_.sensLevel >= 5 ? 1 : settings_.sensLevel + 1;
@@ -345,10 +358,11 @@ void Menu::formatValue(uint8_t item, char* buf, unsigned cap) const {
         case ItTransport: snprintf(buf, cap, "%s", settings_.transport == 1 ? "USB" : "BLE"); break;
         case ItLanguage:  snprintf(buf, cap, "%s", ui::languageName(settings_.language)); break;
         case ItDictation: {
-            const char* choices[] = {ui::disabled(settings_.language), "Windows", "Mac/Custom", "ChromeOS"};
-            snprintf(buf, cap, "%s", choices[settings_.dictation <= 3 ? settings_.dictation : 0]);
+            const char* choices[] = {ui::disabled(settings_.language), "Windows", "Mac/Custom", "ChromeOS", "Android"};
+            snprintf(buf, cap, "%s", choices[settings_.dictation <= 4 ? settings_.dictation : 0]);
             break;
         }
+        case ItUsbMic:    snprintf(buf, cap, "%s", settings_.usbMic ? "Fn+V" : ui::disabled(settings_.language)); break;
         case ItSlot:      snprintf(buf, cap, "%u", settings_.bleSlot + 1); break;
         case ItSens:      snprintf(buf, cap, "%u", settings_.sensLevel); break;
         case ItClutch:    snprintf(buf, cap, "%s", ui::clutch[settings_.clutchMode <= 3 ? settings_.clutchMode : 0](settings_.language)); break;
@@ -369,8 +383,23 @@ void Menu::draw(IDisplay& d) {
     d.clear(kBg);
     char buf[64];
 
+    auto drawVersion = [&](int y) {
+#ifdef IR_STANDARD
+        constexpr const char* edition = "Standard";
+#else
+        constexpr const char* edition = "Curated";
+#endif
+        snprintf(buf, sizeof(buf), "%s %s  %s", ui::version(lang), kFirmwareVersion, edition);
+        d.drawText(8, y, buf, kDim, 1);
+    };
+
     if (view_ == View::Remote || view_ == View::IrFiles) {
         drawRemote(d);
+    } else if (view_ == View::ConfirmMic) {
+        d.drawText(8, 12, ui::items[ItUsbMic](lang), kText, 1);
+        d.drawText(8, 48, settings_.usbMic ? ui::disabled(lang) : ui::holdMic(lang), kWarn, 1);
+        if (settings_.transport == 1) d.drawText(8, 84, ui::reboot(lang), kDim, 1);
+        d.drawText(8, 112, ui::confirm(lang), kText, 1);
     } else if (view_ == View::ConfirmTransport) {
         d.drawText(8, 12, ui::change(lang), kText, 2);
         d.drawText(8, 48, settings_.transport == 1 ? "USB -> BLE" : "BLE -> USB", kWarn, 2);
@@ -384,13 +413,7 @@ void Menu::draw(IDisplay& d) {
     } else if (view_ == View::About) {
         d.drawText(8, 12, ui::items[ItAbout](lang), kText, 2);
         d.drawText(8, 46, "Cardputer-Keyboard-Mouse", kText, 1);
-#ifdef IR_STANDARD
-        const char* edition = "Standard";
-#else
-        const char* edition = "Curated";
-#endif
-        snprintf(buf, sizeof(buf), "%s %s  %s", ui::version(lang), kFirmwareVersion, edition);
-        d.drawText(8, 66, buf, kDim, 1);
+        drawVersion(66);
         snprintf(buf, sizeof(buf), "%s  %s", ui::storage(lang), host_.backendName());
         d.drawText(8, 83, buf, kDim, 1);
         d.drawText(8, 112, ui::back(lang), kText, 1);
@@ -401,8 +424,8 @@ void Menu::draw(IDisplay& d) {
         d.drawText(4, 2, buf, kText, 1);
         d.drawText(144, 2, "; .  Enter  BS", kDim, 1);
 
-        // Seven 16-pixel rows leave room for the CJK font and the header.
-        constexpr int visible = 7;
+        // Reserve the last line for the version, including while scrolling.
+        constexpr int visible = 6;
         int first = sel_ < visible / 2 ? 0 : sel_ - visible / 2;
         if (first + visible > ItemCount) first = ItemCount - visible;
         for (int i = first; i < first + visible; ++i) {
@@ -412,6 +435,7 @@ void Menu::draw(IDisplay& d) {
             d.drawText(5, y, ui::items[i](lang), kText, 1);
             d.drawText(145, y, buf, i == sel_ ? kWarn : kDim, 1);
         }
+        drawVersion(118);
     }
     d.flush();
 }

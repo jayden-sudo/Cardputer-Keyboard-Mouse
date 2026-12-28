@@ -50,7 +50,8 @@ struct Host : MenuHost {
     }
     void onSettingsChanged() override { ++saves; }
     void onClearBonds() override { ++clears; }
-    void onTransportChange(uint8_t) override {}
+    int reboots = 0;
+    void onTransportChange(uint8_t) override { ++reboots; }
     void onSlotChange(uint8_t s) override { slot = s; ++switches; }
     void onRecalibrate() override {}
     const char* backendName() const override { return "SD"; }
@@ -72,6 +73,26 @@ struct Screen : IDisplay {
     void flush() override {}
     bool contains(const char* s) const { return text.find(s) != std::string::npos; }
 };
+
+void test_settings_version_stays_visible_and_matches_about() {
+    Settings settings;
+    settings.language = Language::Simplified;
+    Host host;
+    Screen screen;
+    Menu menu(settings, host);
+    menu.open();
+    menu.draw(screen);
+    const auto pos = screen.text.find("版本 ");
+    TEST_ASSERT_TRUE(pos != std::string::npos);
+    const auto line = screen.text.substr(pos, screen.text.find('\n', pos) - pos);
+    TEST_ASSERT_TRUE(line.find("Curated") != std::string::npos);
+    menu.handleKey(keyid::Semicolon); // wrap to About
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains(line.c_str()));
+    menu.handleKey(keyid::Enter);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains(line.c_str()));
+}
 
 void test_enter_cycles_visible_ble_slot_once_per_press() {
     Settings settings;
@@ -192,13 +213,31 @@ void test_dictation_setting_cycles_without_triggering_shortcut() {
     Menu menu(settings, host);
     menu.open();
     for (int i = 0; i < 5; ++i) menu.handleKey(keyid::Dot);
-    for (auto label : {"Windows", "Mac/Custom", "ChromeOS", "Off"}) {
+    for (auto label : {"Windows", "Mac/Custom", "ChromeOS", "Android", "Off"}) {
         menu.handleKey(keyid::Enter);
         menu.draw(screen);
         TEST_ASSERT_TRUE(screen.contains(label));
     }
-    TEST_ASSERT_EQUAL(4, host.saves);
+    TEST_ASSERT_EQUAL(5, host.saves);
     TEST_ASSERT_EQUAL(0, settings.dictation);
+}
+
+void test_usb_mic_needs_confirmation_and_is_independent() {
+    Settings settings;
+    settings.transport = 1;
+    Host host;
+    Menu menu(settings, host);
+    menu.open();
+    for (int i = 0; i < 6; ++i) menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(keyid::Backspace);
+    TEST_ASSERT_EQUAL(0, settings.usbMic);
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(keyid::Enter);
+    TEST_ASSERT_EQUAL(1, settings.usbMic);
+    TEST_ASSERT_EQUAL(0, settings.dictation);
+    TEST_ASSERT_EQUAL(1, host.reboots);
+    TEST_ASSERT_EQUAL(1, settings.transport);
 }
 
 void test_landscape_rotation_needs_sustained_tilt() {
@@ -288,10 +327,12 @@ void test_clear_pairing_requires_ble_and_confirmation() {
 
 int main(int, char**) {
     UNITY_BEGIN();
+    RUN_TEST(test_settings_version_stays_visible_and_matches_about);
     RUN_TEST(test_enter_cycles_visible_ble_slot_once_per_press);
     RUN_TEST(test_remote_only_transmits_on_explicit_keypress);
     RUN_TEST(test_remote_browses_sd_and_never_reuses_a_failed_load);
     RUN_TEST(test_library_filter_and_favorite_do_not_transmit);
+    RUN_TEST(test_usb_mic_needs_confirmation_and_is_independent);
     RUN_TEST(test_dictation_setting_cycles_without_triggering_shortcut);
     RUN_TEST(test_landscape_rotation_needs_sustained_tilt);
     RUN_TEST(test_orientation_menu_keeps_selection_on_repaint);

@@ -38,10 +38,10 @@ public:
 
 private:
     enum Item : uint8_t {
-        ItTransport = 0, ItLanguage, ItSlot, ItClearBonds, ItRemote, ItDictation, ItSens, ItClutch,
+        ItTransport = 0, ItLanguage, ItSlot, ItClearBonds, ItRemote, ItDictation, ItUsbMic, ItSens, ItClutch,
         ItCursor, ItRecal, ItBright, ItOrientation, ItName, ItAbout, ItemCount
     };
-    enum class View : uint8_t { List, ConfirmTransport, ConfirmClear, About, Remote, IrFiles };
+    enum class View : uint8_t { List, ConfirmTransport, ConfirmMic, ConfirmClear, About, Remote, IrFiles };
 
     void activate();
     void handleRemote(uint8_t keyId, bool back);

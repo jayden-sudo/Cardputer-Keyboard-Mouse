@@ -16,6 +16,8 @@ public:
     struct Output {              // pulled by the main loop each tick
         bool kbDirty = false;
         KeyboardReport kb;
+        bool consumerDirty = false;
+        uint16_t consumer = 0;
         bool msDirty = false;
         MouseReport ms;
     };
@@ -28,6 +30,8 @@ public:
 
     // UI queries
     InputMode mode() const { return mode_; }
+    bool micHeld() const { return micHeld_; }
+    void retryConsumer(uint16_t usage);
     bool fnHeld() const { return fn_; }
     bool cursorMoveEnabled() const { return lastMoveEnabled_; }
     bool arrowSourceActive() const { return effectiveArrowSource(); }
@@ -104,7 +108,9 @@ private:
     bool forceKb_ = false;
 
     // Keep the shortcut separate from physical modifiers and the 6KRO slots.
-    enum class DictationTap : uint8_t { Idle, Pending, Pressed, Released };
+    bool micHeld_ = false;
+    bool consumerRelease_ = false;
+    enum class DictationTap : uint8_t { Idle, Pending, Pressed, Released, RetryConsumer };
     DictationTap dictationTap_ = DictationTap::Idle;
 
     // --- Combo-mode Opt handling (simplified per review: never reported while

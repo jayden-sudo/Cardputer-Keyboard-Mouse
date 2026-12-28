@@ -96,6 +96,8 @@
 | **蓝牙槽位** | 按 Enter 循环切换 1 → 2 → 3 → 1，每个槽位有独立的蓝牙身份。USB 模式下可预选下次使用蓝牙时的槽位。 |
 | **清除配对** (BLE) | 清除**全部 3 个槽位**的配对信息 — 记得同时在主机上删除该设备 |
 | **红外遥控** | [使用内置发射器控制家电](#红外遥控) |
+| **Fn+V 主机听写** | [选择主机听写快捷键](#主机听写) |
+| **USB 麦克风** | [按住 Fn+V 使用 Cardputer 收音](#使用-cardputer-麦克风) |
 | **灵敏度** | 倾斜光标速度,1–5 |
 | **离合模式** | 默认 / 按住移动 / 按住冻结 / 始终开启 |
 | **光标控制** | 倾斜 / 方向键 |
@@ -141,14 +143,23 @@
 | Windows | Win+H | [语音输入](https://support.microsoft.com/en-us/windows/hardware/input-devices/open-the-dictation-toolbar)，光标放进文本框 |
 | Mac/Custom | Ctrl+Shift+D | 在 [macOS 键盘设置](https://support.apple.com/en-euro/guide/mac-help/mh40584/27/mac/27) 或其他主机的听写工具中手动绑定该组合 |
 | ChromeOS | Launcher+D | 启用[无障碍听写](https://support.google.com/chromebook/answer/12001244) |
+| Android | HID 听写键 | Android 16 起公开 [KEYCODE_DICTATE](https://developer.android.com/reference/android/view/KeyEvent#KEYCODE_DICTATE)，需系统和输入法支持 |
 
-退出菜单，在键盘或键鼠组合模式下按一次 **Fn+V**，对着**主机麦克风**说话。Cardputer 只通过 USB 或蓝牙发送快捷键，不采集和传输音频。录音、权限、识别及网络使用由主机控制。换主机时请核对设置，快捷键不会自动随蓝牙槽位切换。
+退出菜单，在键盘或键鼠组合模式下聚焦文本框，按一次 **Fn+V** 触发听写。默认使用主机麦克风。换主机时请核对设置，快捷键不会自动随蓝牙槽位切换。识别、权限和网络使用由主机控制。
+
+### 使用 Cardputer 麦克风
+
+1. 切换到 USB 连接。在设置菜单中选择 **USB 麦克风**，按 Enter 确认。USB 模式下会保存并重启，蓝牙模式下保存到下次使用 USB 时生效。默认关闭。
+2. 在主机上选择 Cardputer 的 USB 音频输入。Android 设备需支持 USB 主机模式和 USB 音频，实际音源由系统及输入法决定。建议先用录音应用确认声源。
+3. 在键盘或组合模式下，按住 **Fn+V**，看到 **MIC USB** 后对着 Cardputer 说话。松开任一键即可停止板载收音。主机上的听写会话可能仍在运行，请按需在主机上结束。
+
+USB 麦克风和听写快捷键可独立设置。如果输入法不响应听写键，请将 **Fn+V 主机听写** 设为关闭，手动点击输入法麦克风，再按住 **Fn+V** 送音。蓝牙连接只能发送快捷键，使用主机的音频输入。已配对的蓝牙设备若无法识别新增按键，可尝试取消配对后重新连接。详见[USB、蓝牙与 Android 调研及验证步骤](host-speech-research.zh-CN.md)。
 
 ## 烧录
 
 ### 预编译镜像
 
-推送 `vX.Y.Z` 格式的标签后，工作流会运行本机测试，构建成功后将四个镜像发布到 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。本地构建的版本显示为 `dev`。如需自行打包，请激活 Python 3.13 虚拟环境，并准备 GNU Make 和 C++17 编译器。
+推送 `vX.Y.Z` 格式的标签后，工作流会运行本机测试，构建成功后将四个镜像发布到 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。设置页底部和「关于」会显示固件版本和码库版本。在 Git 仓库中用 `make release` 打包时显示 `dev-<短提交号>`，直接运行 PlatformIO 默认显示 `dev`。如需自行打包，请激活 Python 3.13 虚拟环境，并准备 GNU Make 和 C++17 编译器。
 
 ```bash
 python -m pip install -r requirements-build.txt

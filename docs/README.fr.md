@@ -106,6 +106,8 @@ que le menu est ouvert). Naviguez avec `;` haut, `.` bas, **Entrée** pour valid
 | **Profil BLE** | Entrée fait défiler les profils 1 → 2 → 3 → 1. Chacun a sa propre identité Bluetooth. En USB, ce choix s’applique à la prochaine session BLE. |
 | **Effacer les liens** (BLE) | supprime les appairages des **3 emplacements** — supprimez aussi l'appareil côté hôtes |
 | **Télécommande IR** | Piloter un appareil ou parcourir `/infrared/` sur la carte TF |
+| **Dictée Fn+V** | Choisir le raccourci de dictée |
+| **Micro USB** | Maintenir Fn+V pour parler |
 | **Sensibilité** | vitesse du curseur par inclinaison, 1–5 |
 | **Embrayage** | défaut / maintenir pour bouger / maintenir pour figer / toujours actif |
 | **Source du curseur** | inclinaison / touches fléchées |
@@ -129,11 +131,13 @@ Maintenez **BtnA** et ouvrez **Télécommande IR**. Choisissez un des dix profil
 
 **Dictée Fn+V** est désactivée par défaut. Choisissez Windows (Win+H), Mac/Custom (Ctrl+Maj+D à configurer) ou ChromeOS (Launcher+D). En mode clavier ou combiné, **Fn+V** lance la dictée sur l’hôte, qui utilise son propre microphone.
 
+Le profil Android envoie la touche Dictée (Android 16 et méthode de saisie compatible). Pour utiliser le micro du Cardputer, activez **Micro USB** et confirmez le redémarrage en mode USB. Sélectionnez cette entrée sur l’hôte, puis maintenez **Fn+V** et parlez lorsque **MIC USB** apparaît. Relâchez pour arrêter la capture. Vous pouvez aussi désactiver le raccourci et lancer la dictée manuellement. En Bluetooth, seul le raccourci est transmis.
+
 ## Flash
 
 ### Images précompilées
 
-Un tag `vX.Y.Z` lance les tests natifs puis la compilation. En cas de succès, les quatre images sont publiées dans [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). Pour compiler en local (version `dev`), activez un environnement virtuel Python 3.13 et installez GNU Make et un compilateur C++17.
+Un tag `vX.Y.Z` lance les tests natifs puis la compilation. En cas de succès, les quatre images sont publiées dans [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). Le bas des réglages et la page À propos indiquent la version et l’édition. Dans un dépôt Git, `make release` affiche `dev-<révision>`. Pour compiler en local, activez un environnement virtuel Python 3.13 et installez GNU Make et un compilateur C++17.
 
 ```bash
 python -m pip install -r requirements-build.txt

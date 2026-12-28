@@ -103,6 +103,8 @@
 | **藍牙插槽** | 按 Enter 循環切換 1 → 2 → 3 → 1，每個插槽有獨立的藍牙身分。在 USB 模式下可預選下次使用藍牙時的插槽。 |
 | **清除配對** (BLE) | 清除**全部 3 個插槽**的配對 — 記得也要在主機端移除本裝置 |
 | **紅外線遙控** | 使用內建發射器控制家電，按 Tab 瀏覽 TF 卡上的 `/infrared/` |
+| **Fn+V 主機聽寫** | 選擇主機聽寫快捷鍵 |
+| **USB 麥克風** | 按住 Fn+V 使用 Cardputer 收音 |
 | **靈敏度** | 傾斜游標速度,1–5 |
 | **離合模式** | 預設 / 按住才移動 / 按住即凍結 / 常開 |
 | **游標控制** | 傾斜 / 方向鍵 |
@@ -125,11 +127,13 @@
 
 **Fn+V 主機聽寫** 預設關閉。設定選單可選 Windows (Win+H)、Mac/Custom (Ctrl+Shift+D，須手動綁定) 或 ChromeOS (Launcher+D)。在鍵盤或組合模式下按 **Fn+V**。主機負責收音與辨識。
 
+Android 選項會送出聽寫鍵，需 Android 16 及相容的輸入法。若要使用 Cardputer 收音，請在設定中開啟 **USB 麥克風** 並確認，USB 模式下會重新啟動。在主機選取對應的音訊輸入，按住 **Fn+V**，看到 **MIC USB** 後說話，鬆開即停止收音。也可以關閉聽寫快捷鍵，手動啟動輸入法聽寫後按住 **Fn+V**。藍牙僅傳送快捷鍵。
+
 ## 燒錄
 
 ### 預先建置的映像
 
-推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將四個映像檔發佈至 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。本機建置的版本顯示為 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
+推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將四個映像檔發佈至 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。設定頁底部和「關於」顯示韌體版本及碼庫版本。在 Git 儲存庫中執行 `make release` 會顯示 `dev-<短提交號>`，直接執行 PlatformIO 預設顯示 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
 
 ```bash
 python -m pip install -r requirements-build.txt

@@ -105,6 +105,8 @@ Navigate with `;` up, `.` down, **Enter** select, `` ` `` / **Backspace** back.
 | **BLE host slot** | Press Enter to cycle 1 → 2 → 3 → 1. Each slot has its own Bluetooth identity. In USB mode this selects the slot for the next BLE session. |
 | **Clear pairing** (BLE) | removes the bonds of **all 3 slots** — also remove the device on the hosts |
 | **IR remote** | [Control an appliance](#infrared-remote) with the built-in IR emitter |
+| **Fn+V dictation** | [Choose the host shortcut](#host-dictation) |
+| **USB microphone** | Hold Fn+V to talk through the Cardputer |
 | **Sensitivity** | tilt cursor speed, 1–5 |
 | **Clutch mode** | default / hold-to-move / hold-to-freeze / always-on |
 | **Cursor source** | tilt / arrow keys |
@@ -143,13 +145,15 @@ For more models, copy individual [Flipper-IRDB](https://github.com/Lucaslhm/Flip
 
 ## Host dictation
 
-In Settings → **Fn+V dictation**, press Enter to select Windows (Win+H), Mac/Custom (Ctrl+Shift+D), ChromeOS (Launcher+D) or Off (default). Enable dictation on the host and assign the matching shortcut for Mac/Custom. In keyboard or combo mode focus a text field, press **Fn+V** once, and speak into the host microphone. The keyboard sends only a shortcut over BLE or USB. The host controls recording, permissions, recognition and network use. Select the correct profile when switching hosts.
+In Settings → **Fn+V dictation**, press Enter to select Windows (Win+H), Mac/Custom (Ctrl+Shift+D), ChromeOS (Launcher+D), Android (Dictation key) or Off (default). Enable dictation on the host and assign the matching shortcut for Mac/Custom. In keyboard or combo mode focus a text field, press **Fn+V** once, and speak into the host microphone. The host handles recognition and permissions. Android 16 introduced [KEYCODE_DICTATE](https://developer.android.com/reference/android/view/KeyEvent#KEYCODE_DICTATE). Support depends on the device and input method. Previously paired BLE hosts may need to pair again for the new Consumer Control report.
+
+**Optional USB microphone** is off by default. Enable it in Settings and confirm with Enter. USB mode restarts to add a mono 16 kHz USB audio input. Select it on the host. Hold **Fn+V** in keyboard or combo mode and speak when **MIC USB** appears. Releasing either key stops board capture. End the host's dictation session separately if needed. For manual activation, leave Fn+V dictation off, tap the microphone on the host, then hold **Fn+V** to send audio. Android needs USB host mode and USB audio support. Check the actual audio source in the target app. BLE sends only the shortcut.
 
 ## Flashing
 
 ### Pre-built images
 
-A pushed `vX.Y.Z` tag runs the native tests and publishes all four images to [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases) after a successful build. Local builds show `dev` in About. To build all four images locally, use an active Python 3.13 virtual environment, GNU Make and a C++17 compiler.
+A pushed `vX.Y.Z` tag runs the native tests and publishes all four images to [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases) after a successful build. The Settings footer and About show the firmware version and edition. Local packages built with `make release` in a Git checkout show `dev-<revision>`. Direct PlatformIO builds default to `dev`. To build all four images locally, use an active Python 3.13 virtual environment, GNU Make and a C++17 compiler.
 
 ```bash
 python -m pip install -r requirements-build.txt

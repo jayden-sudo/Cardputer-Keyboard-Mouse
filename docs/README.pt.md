@@ -105,6 +105,8 @@ enquanto aberto). Navegue com `;` para cima, `.` para baixo, **Enter** seleciona
 | **Perfil BLE** | Pressione Enter para alternar entre os perfis 1 → 2 → 3 → 1. Cada um tem sua própria identidade Bluetooth. Em USB, a seleção vale para a próxima sessão BLE. |
 | **Apagar pares** (BLE) | remove os vínculos dos **3 slots** — remova também o dispositivo nos hosts |
 | **Controle IR** | Controle um aparelho ou navegue por `/infrared/` no cartão TF |
+| **Ditado Fn+V** | Escolha o atalho de ditado |
+| **Microfone USB** | Segure Fn+V para falar |
 | **Sensibilidade** | velocidade do cursor por inclinação, 1–5 |
 | **Embreagem** | padrão / segurar-para-mover / segurar-para-congelar / sempre ativo |
 | **Fonte do cursor** | inclinação / teclas de seta |
@@ -128,11 +130,13 @@ Pressione **B** para abrir a biblioteca interna e digite para filtrar a pasta. *
 
 **Ditado Fn+V** vem desativado. Selecione Windows (Win+H), Mac/Custom (Ctrl+Shift+D configurado manualmente) ou ChromeOS (Launcher+D). No modo teclado ou combinado, **Fn+V** inicia o ditado no dispositivo conectado, usando o microfone dele.
 
+O perfil Android envia a tecla de ditado (Android 16 e método de entrada compatível). Para usar o microfone do Cardputer, ative **Microfone USB** e confirme a reinicialização no modo USB. Selecione essa entrada no dispositivo, segure **Fn+V** e fale quando aparecer **MIC USB**. Solte para parar a captura. Você também pode desativar o atalho e iniciar o ditado manualmente. Via Bluetooth, apenas o atalho é enviado.
+
 ## Gravação
 
 ### Imagens pré-compiladas
 
-O envio de uma tag `vX.Y.Z` inicia os testes nativos e a compilação. Se ambos passarem, as quatro imagens serão publicadas em [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). Para compilar localmente (versão `dev`), ative um ambiente virtual Python 3.13 e instale o GNU Make e um compilador C++17.
+O envio de uma tag `vX.Y.Z` inicia os testes nativos e a compilação. Se ambos passarem, as quatro imagens serão publicadas em [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). O rodapé dos ajustes e a tela Sobre exibem a versão e a edição. Em um repositório Git, `make release` mostra `dev-<revisão>`. Para compilar localmente, ative um ambiente virtual Python 3.13 e instale o GNU Make e um compilador C++17.
 
 ```bash
 python -m pip install -r requirements-build.txt

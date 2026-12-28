@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <initializer_list>
 
 #include "../../src/core/input_router.h"
 
@@ -147,13 +148,68 @@ void test_dictation_shortcuts_once_per_press() {
     }
 }
 
+void test_android_consumer_press_release_and_retry() {
+    for (int transport = 0; transport < 2; ++transport) {
+        Fixture f;
+        f.settings.transport = transport;
+        f.settings.dictation = 4;
+        f.settings.usbMic = 1;
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        auto out = f.router.collect(10);
+        TEST_ASSERT_TRUE(out.consumerDirty && !out.kbDirty);
+        TEST_ASSERT_EQUAL_HEX16(0xd8, out.consumer);
+        TEST_ASSERT_EQUAL(transport, f.router.micHeld());
+        f.router.retryConsumer(out.consumer);
+        TEST_ASSERT_EQUAL_HEX16(0xd8, f.router.collect(14).consumer);
+        f.router.setSuspended(true);
+        TEST_ASSERT_FALSE(f.router.micHeld());
+        out = f.router.collect(18);
+        TEST_ASSERT_TRUE(out.consumerDirty && !out.consumer);
+        f.router.retryConsumer(0);
+        TEST_ASSERT_TRUE(f.router.collect(22).consumerDirty);
+        TEST_ASSERT_FALSE(f.router.collect(26).consumerDirty);
+    }
+}
+
+void test_android_does_not_replay_failed_press_after_key_up() {
+    Fixture f;
+    f.settings.dictation = 4;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    f.router.retryConsumer(f.router.collect(4).consumer);
+    f.key(keyid::KeyV, false);
+    auto out = f.router.collect(8);
+    TEST_ASSERT_FALSE(out.consumerDirty);
+    TEST_ASSERT_FALSE(out.kbDirty);
+}
+
+void test_usb_mic_without_shortcut_stops_on_either_key() {
+    for (auto key : {keyid::Fn, keyid::KeyV}) {
+        Fixture f;
+        f.settings.transport = 1;
+        f.settings.usbMic = 1;
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        TEST_ASSERT_TRUE(f.router.micHeld());
+        const auto out = f.router.collect(100);
+        TEST_ASSERT_FALSE(out.kbDirty || out.consumerDirty);
+        f.key(key, false);
+        TEST_ASSERT_FALSE(f.router.micHeld());
+        f.router.setSuspended(true);
+        f.key(key, true);
+        f.router.setSuspended(false);
+        TEST_ASSERT_FALSE(f.router.micHeld());
+    }
+}
+
 void test_dictation_off_invalid_or_mouse() {
     Fixture f;
     f.key(keyid::Fn, true);
     f.key(keyid::KeyV, true);
     TEST_ASSERT_FALSE(f.router.collect(1000).kbDirty);
     f.key(keyid::KeyV, false);
-    f.settings.dictation = 4;
+    f.settings.dictation = 5;
     f.key(keyid::KeyV, true);
     TEST_ASSERT_FALSE(f.router.collect(1004).kbDirty);
 
@@ -718,6 +774,9 @@ int main(int, char**) {
     RUN_TEST(test_keyboard_mode_modifiers);
     RUN_TEST(test_keyboard_mode_no_mouse_actions);
     RUN_TEST(test_dictation_shortcuts_once_per_press);
+    RUN_TEST(test_android_consumer_press_release_and_retry);
+    RUN_TEST(test_android_does_not_replay_failed_press_after_key_up);
+    RUN_TEST(test_usb_mic_without_shortcut_stops_on_either_key);
     RUN_TEST(test_dictation_off_invalid_or_mouse);
     RUN_TEST(test_dictation_never_combines_with_other_keys);
     RUN_TEST(test_dictation_retry_and_isolated_release);

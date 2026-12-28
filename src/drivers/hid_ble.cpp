@@ -7,7 +7,7 @@
 
 namespace {
 
-// HID report map (guide §7.2, byte-exact): keyboard id=1 boot layout + LEDs,
+// HID report map: keyboard id=1 boot layout + LEDs,
 // mouse id=2 with 3 buttons + wheel.
 const uint8_t kReportMap[] = {
     0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01,              // Keyboard, Report ID 1
@@ -28,6 +28,10 @@ const uint8_t kReportMap[] = {
     0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81,
     0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06,              //   X, Y, Wheel rel
     0xC0, 0xC0,
+    // Consumer Control, report ID 3, one 16-bit usage or zero (released).
+    0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x03,
+    0x15, 0x00, 0x26, 0xD8, 0x00, 0x19, 0x00, 0x2A, 0xD8, 0x00,
+    0x75, 0x10, 0x95, 0x01, 0x81, 0x00, 0xC0,
 };
 
 constexpr uint16_t kAppearanceKeyboard = 0x03C1;  // iOS wants a keyboard appearance (D13)
@@ -98,6 +102,7 @@ void BleHidTransport::begin(const Settings& s) {
 
     inKb_ = hid_->getInputReport(1);
     inMs_ = hid_->getInputReport(2);
+    inConsumer_ = hid_->getInputReport(3);
     NimBLECharacteristic* ledOut = hid_->getOutputReport(1);
     ledOut->setCallbacks(&g_ledCbs);
 
@@ -123,6 +128,13 @@ bool BleHidTransport::sendKeyboard(const KeyboardReport& r) {
     for (int i = 0; i < 6; ++i) buf[2 + i] = r.keys[i];
     inKb_->setValue(buf, sizeof(buf));
     return inKb_->notify();
+}
+
+bool BleHidTransport::sendConsumer(uint16_t usage) {
+    if (!connected() || !inConsumer_) return false;
+    uint8_t buf[] = {uint8_t(usage), uint8_t(usage >> 8)};
+    inConsumer_->setValue(buf, sizeof(buf));
+    return inConsumer_->notify();
 }
 
 bool BleHidTransport::sendMouse(const MouseReport& r) {

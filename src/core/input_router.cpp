@@ -46,8 +46,9 @@ void InputRouter::onKeyEvent(uint8_t keyId, bool down) {
 void InputRouter::press(uint8_t keyId) {
     if (latch_[keyId].kind != Idle) return;  // duplicate press: ignore
 
+    micHeld_ = false;
     // A second key in the same scan (or during a failed send) cancels the tap.
-    if (dictationTap_ == DictationTap::Pending ||
+    if (dictationTap_ == DictationTap::Pending || dictationTap_ == DictationTap::RetryConsumer ||
         (dictationTap_ == DictationTap::Pressed && stickyKb_)) {
         dictationTap_ = DictationTap::Idle;
     }
@@ -68,14 +69,16 @@ void InputRouter::press(uint8_t keyId) {
         return;
     }
     if (keyId == keyid::KeyV && fn_ && mode_ != InputMode::Mouse &&
-        !suspended_ && settings_ && settings_->dictation >= 1 && settings_->dictation <= 3) {
+        !suspended_ && settings_ && settings_->dictation <= 4 &&
+        (settings_->dictation || (settings_->transport == 1 && settings_->usbMic))) {
         latchSimple(keyId, Swallowed);
         if (optDown_) optOther_ = true;  // suppress Combo's solo GUI tap
         if (guiTapPhase_ || stickyKb_ || lastSentKb_ != KeyboardReport{}) return;
         for (uint8_t i = 0; i < keyid::Count; ++i) {
             if (i != keyid::Fn && i != keyId && latch_[i].kind != Idle) return;
         }
-        dictationTap_ = DictationTap::Pending;
+        micHeld_ = settings_->transport == 1 && settings_->usbMic;
+        if (settings_->dictation) dictationTap_ = DictationTap::Pending;
         if (mode_ == InputMode::Combo) latchTyping(keyId);
         return;
     }
@@ -184,6 +187,10 @@ void InputRouter::pressCombo(uint8_t keyId, const KeyAction& a) {
 }
 
 void InputRouter::release(uint8_t keyId) {
+    if (keyId == keyid::Fn || keyId == keyid::KeyV) {
+        micHeld_ = false;
+        if (dictationTap_ == DictationTap::RetryConsumer) dictationTap_ = DictationTap::Idle;
+    }
     KeyLatch l = latch_[keyId];
     latch_[keyId] = KeyLatch{};
 
@@ -273,6 +280,7 @@ void InputRouter::cycleMode() {
 // Clear every reportable effect but keep tracking held keys (their releases
 // must be consumed silently -> converted to Swallowed). Fn keeps its role.
 void InputRouter::resetTransientState() {
+    micHeld_ = false;
     for (uint8_t i = 0; i < keyid::Count; ++i) {
         if (latch_[i].kind == Idle) continue;
         if (latch_[i].kind == FnLatch) {
@@ -316,6 +324,7 @@ void InputRouter::setSuspended(bool s) {
     if (s == suspended_) return;
     suspended_ = s;
     if (s) {
+        micHeld_ = false;
         flushPending_ = true;   // one all-released report pair (D11)
         guiTapPhase_ = 0;
         dictationTap_ = DictationTap::Idle;
@@ -445,9 +454,29 @@ void InputRouter::serviceWheelRepeat(uint32_t nowMs) {
     wheelAccum_ += wheelDir_;
 }
 
+void InputRouter::retryConsumer(uint16_t usage) {
+    if (!usage) {
+        consumerRelease_ = true;
+    } else if (fn_ && latch_[keyid::KeyV].kind != Idle && !suspended_) {
+        consumerRelease_ = false;
+        dictationTap_ = DictationTap::RetryConsumer;
+    }
+}
+
 InputRouter::Output InputRouter::collect(uint32_t nowMs) {
     lastNow_ = nowMs;
     Output out;
+    // Consumer Control has its own report. Always release, even on menu entry.
+    if (consumerRelease_) {
+        out.consumerDirty = true;
+        consumerRelease_ = false;
+    } else if (dictationTap_ == DictationTap::RetryConsumer ||
+               (dictationTap_ == DictationTap::Pending && settings_->dictation == 4)) {
+        out.consumerDirty = true;
+        out.consumer = 0xD8; // HID Consumer Dictation
+        consumerRelease_ = true;
+        dictationTap_ = DictationTap::Idle;
+    }
 
     if (suspended_) {
         if (engine_ != nullptr) engine_->setMoveEnabled(false);

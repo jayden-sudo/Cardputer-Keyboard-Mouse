@@ -3,6 +3,8 @@
 #include <USB.h>
 #include <USBHIDKeyboard.h>
 #include <USBHIDMouse.h>
+#include <USBHIDConsumerControl.h>
+#include "usb_mic.h"
 
 extern "C" bool tud_mounted(void);    // TinyUSB device state (not re-exported by USB.h)
 extern "C" bool tud_suspended(void);
@@ -12,6 +14,7 @@ namespace {
 // Global construction order matters (see header): keyboard strictly first.
 USBHIDKeyboard g_usbKeyboard;
 USBHIDMouse    g_usbMouse;
+USBHIDConsumerControl g_consumer;
 
 void (*g_ledCb)(uint8_t, void*) = nullptr;
 void* g_ledCtx = nullptr;
@@ -25,14 +28,15 @@ void usbEventHandler(void*, esp_event_base_t base, int32_t id, void* data) {
 
 } // namespace
 
-void UsbHidTransport::begin(const Settings&) {
+void UsbHidTransport::begin(const Settings& settings) {
+    static USBCDC console(0);
+    console.begin();
     g_usbKeyboard.onEvent(ARDUINO_USB_HID_KEYBOARD_LED_EVENT, usbEventHandler);
     g_usbKeyboard.begin();
     g_usbMouse.begin();
-    // Start TinyUSB explicitly: the framework's app_main auto-start
-    // (ARDUINO_USB_ON_BOOT) does not take effect on this stack — verified on
-    // hardware: without this call the device keeps enumerating as the
-    // USB-Serial-JTAG unit and no HID appears.
+    g_consumer.begin();
+    if (settings.usbMic) usbMic::begin();
+    // Build the composite descriptor only after registering optional UAC.
     USB.begin();
 }
 
@@ -51,6 +55,10 @@ bool UsbHidTransport::sendKeyboard(const KeyboardReport& r) {
     for (int i = 0; i < 6; ++i) kr.keys[i] = r.keys[i];
     g_usbKeyboard.sendReport(&kr);  // returns void: connected() gate is our best signal
     return true;
+}
+
+bool UsbHidTransport::sendConsumer(uint16_t usage) {
+    return connected() && (usage ? g_consumer.press(usage) : g_consumer.release());
 }
 
 bool UsbHidTransport::sendMouse(const MouseReport& r) {

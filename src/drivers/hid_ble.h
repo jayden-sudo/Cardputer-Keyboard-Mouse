@@ -7,13 +7,14 @@ class NimBLECharacteristic;
 class NimBLEHIDDevice;
 
 // NimBLE-Arduino 2.x HOGP transport (guide §7.2). One HID service with
-// keyboard input (id 1), mouse input (id 2) and keyboard LED output (id 1),
+// keyboard input (id 1), mouse (id 2), consumer (id 3) and keyboard LED output (id 1),
 // plus battery and PnP. Multi-host = 3 static-random address slots (D5).
 class BleHidTransport : public IHidTransport {
 public:
     void begin(const Settings& s) override;
     bool connected() const override { return appliedSlot_ == slot_ && connHandle_ != kDisconnected; }
     bool sendKeyboard(const KeyboardReport& r) override;
+    bool sendConsumer(uint16_t usage) override;
     bool sendMouse(const MouseReport& r) override;
     void onLed(void (*cb)(uint8_t leds, void* ctx), void* ctx) override;
 
@@ -33,6 +34,7 @@ private:
     NimBLEServer*         server_ = nullptr;
     NimBLEHIDDevice*      hid_    = nullptr;
     NimBLECharacteristic* inKb_   = nullptr;
+    NimBLECharacteristic* inConsumer_ = nullptr;
     NimBLECharacteristic* inMs_   = nullptr;
 
     static constexpr uint16_t kDisconnected = 0xFFFF;

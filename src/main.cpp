@@ -10,6 +10,7 @@
 #include "drivers/display_m5.h"
 #include "drivers/hid_ble.h"
 #include "drivers/hid_usb.h"
+#include "drivers/usb_mic.h"
 #include "drivers/imu_cardputer.h"
 #include "drivers/ir_cardputer.h"
 #include "drivers/keys_cardputer.h"
@@ -155,6 +156,7 @@ void uiTick() {
     }
     m.mode = static_cast<uint8_t>(router.mode());
     m.caps = capsLock;
+    m.micActive = usbMic::active();
     m.sens = settings.sensLevel;
     m.battery = batteryPct;
     m.calibrated = mouseEngine.calibrated();
@@ -261,12 +263,17 @@ void loop() {
     if (elapsed(now, tHid, 4)) {
         auto out = router.collect(now);
         if (out.kbDirty && !transport->sendKeyboard(out.kb)) router.keepKbDirty();
+        if (out.consumerDirty && !transport->sendConsumer(out.consumer)) router.retryConsumer(out.consumer);
         if (out.msDirty) transport->sendMouse(out.ms);
         if (out.kbDirty || out.msDirty) noteActivity(now);  // typing / tilt / clicks
     }
 
     // Connection changes wake the screen so the new link state is visible.
     const bool connNow = transport->connected();
+    if (settings.transport == 1 && settings.usbMic) {
+        usbMic::poll(router.micHeld(), connNow);
+        if (usbMic::active()) noteActivity(now);
+    }
     if (connNow != wasConnected) {
         wasConnected = connNow;
         noteActivity(now);

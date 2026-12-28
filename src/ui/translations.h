@@ -23,6 +23,7 @@ constexpr Text items[] = {
     {"Clear pairing", "清除配对", "清除配對", "Effacer les liens", "Elimina legami", "Apagar pares"},
     {"IR remote", "红外遥控", "紅外線遙控", "Télécommande IR", "Telecomando IR", "Controle IR"},
     {"Fn+V dictation", "Fn+V 主机听写", "Fn+V 主機聽寫", "Dictée Fn+V", "Dettatura Fn+V", "Ditado Fn+V"},
+    {"USB microphone", "USB 麦克风", "USB 麥克風", "Micro USB", "Microfono USB", "Microfone USB"},
     {"Sensitivity", "灵敏度", "靈敏度", "Sensibilité", "Sensibilità", "Sensibilidade"},
     {"Clutch mode", "离合模式", "離合模式", "Embrayage", "Frizione", "Embreagem"},
     {"Cursor source", "光标控制", "游標控制", "Source du curseur", "Sorgente cursore", "Fonte do cursor"},
@@ -32,6 +33,7 @@ constexpr Text items[] = {
     {"Device name", "设备名称", "裝置名稱", "Nom de l'appareil", "Nome dispositivo", "Nome do aparelho"},
     {"About", "关于", "關於", "À propos", "Informazioni", "Sobre"},
 };
+constexpr Text holdMic{"Hold Fn+V to talk", "按住 Fn+V 说话", "按住 Fn+V 說話", "Maintenir Fn+V", "Tieni premuto Fn+V", "Segure Fn+V"};
 constexpr Text disabled{"Off", "关闭", "關閉", "Non", "No", "Não"};
 constexpr Text irKeys{", / device  ; . key  Enter send  F *", ", / 设备  ; . 按键  Enter 发射  F 收藏", ", / 裝置  ; . 按鍵  Enter 發射  F 收藏", ", / appareil  ; . touche  Enter  F *", ", / device  ; . tasto  Enter  F *", ", / aparelho  ; . tecla  Enter  F *"};
 constexpr Text irSearch{"Type to filter", "键入筛选", "輸入篩選", "Filtrer", "Filtra", "Filtrar"};

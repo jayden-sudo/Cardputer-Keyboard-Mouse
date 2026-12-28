@@ -15,6 +15,7 @@ public:
         uint8_t connState = 0;        // 0=idle, 1=advertising, 2=connected
         uint8_t mode = 2;             // InputMode
         bool    caps = false;
+        bool    micActive = false;
         uint8_t sens = 3;
         int     battery = -1;         // percent, -1 unknown
         bool    calibrated = true;
@@ -26,7 +27,7 @@ public:
         // which are indeterminate in stack-built instances -> spurious redraws.
         bool operator==(const Model& o) const {
             return language == o.language && usb == o.usb && slot == o.slot && connState == o.connState &&
-                   mode == o.mode && caps == o.caps && sens == o.sens &&
+                   mode == o.mode && caps == o.caps && micActive == o.micActive && sens == o.sens &&
                    battery == o.battery && calibrated == o.calibrated &&
                    moveEnabled == o.moveEnabled && arrowSource == o.arrowSource &&
                    imuFailed == o.imuFailed;
