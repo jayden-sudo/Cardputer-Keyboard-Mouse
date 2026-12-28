@@ -52,11 +52,12 @@ size_t Settings::toText(char* buf, size_t cap) const {
                            "ble_slot=%u\n"
                            "brightness=%u\n"
                            "orientation=%u\n"
+                           "dictation=%u\n"
                            "language=%s\n"
                            "ble_name=%s\n",
                            version, transport, inputMode, sensLevel,
                            clutchMode, cursorSource, bleSlot, brightness, orientation,
-                           languageCode(language), bleName);
+                           dictation, languageCode(language), bleName);
     if (n < 0 || static_cast<size_t>(n) >= cap) return 0;
     return static_cast<size_t>(n);
 }
@@ -98,6 +99,8 @@ bool Settings::fromText(const char* buf) {
                 any |= applyRanged(brightness, v, vlen, 20, 100);
             } else if (keyIs(k, klen, "orientation")) {
                 any |= applyRanged(orientation, v, vlen, 0, 2);
+            } else if (keyIs(k, klen, "dictation")) {
+                any |= applyRanged(dictation, v, vlen, 0, 3);
             } else if (keyIs(k, klen, "language")) {
                 for (size_t i = 0; i < kCount; ++i) {
                     if (keyIs(v, vlen, kLanguages[i])) {

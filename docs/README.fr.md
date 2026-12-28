@@ -105,6 +105,7 @@ que le menu est ouvert). Naviguez avec `;` haut, `.` bas, **Entrée** pour valid
 | **Langue** | Entrée change la langue et enregistre le choix. Le clavier conserve la disposition US. |
 | **Profil BLE** | Entrée fait défiler les profils 1 → 2 → 3 → 1. Chacun a sa propre identité Bluetooth. En USB, ce choix s’applique à la prochaine session BLE. |
 | **Effacer les liens** (BLE) | supprime les appairages des **3 emplacements** — supprimez aussi l'appareil côté hôtes |
+| **Télécommande IR** | Piloter un appareil ou parcourir `/infrared/` sur la carte TF |
 | **Sensibilité** | vitesse du curseur par inclinaison, 1–5 |
 | **Embrayage** | défaut / maintenir pour bouger / maintenir pour figer / toujours actif |
 | **Source du curseur** | inclinaison / touches fléchées |
@@ -120,11 +121,19 @@ l'absence de carte.
 
 Par défaut, `language=en`. Autres valeurs `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
 
+## Télécommande IR
+
+Maintenez **BtnA** et ouvrez **Télécommande IR**. Choisissez un des dix profils avec `,` et `/`, puis une commande avec `;` et `.`. Visez le récepteur et appuyez sur **Entrée** pour envoyer ou sur **1–9** pour un envoi direct. **Retour arrière** permet de revenir. **Tab** ouvre les [fichiers `.ir`](../README.md#infrared-remote) de la carte TF. La compatibilité dépend du modèle. L’émetteur fonctionne sans ordinateur et ne permet pas d’apprendre des codes.
+
+**B** ouvre la bibliothèque intégrée. Tapez pour filtrer le dossier. **F** enregistre un fichier intégré comme favori et le rappelle depuis les profils. Curated inclut 2 013 fichiers sources, Standard en inclut 8 859. Vérifiez l’espace dans M5Launcher et choisissez `-app.bin`. Sauvegardez vos données avant d’installer l’image complète Standard à partition applicative unique.
+
+**Dictée Fn+V** est désactivée par défaut. Choisissez Windows (Win+H), Mac/Custom (Ctrl+Maj+D à configurer) ou ChromeOS (Launcher+D). En mode clavier ou combiné, **Fn+V** lance la dictée sur l’hôte, qui utilise son propre microphone.
+
 ## Flash
 
 ### Images précompilées
 
-Un tag `vX.Y.Z` lance les tests natifs puis la compilation. En cas de succès, les deux images sont publiées dans [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases). Pour compiler en local (version `dev`), activez un environnement virtuel Python 3.13 et installez GNU Make et un compilateur C++17.
+Un tag `vX.Y.Z` lance les tests natifs puis la compilation. En cas de succès, les quatre images sont publiées dans [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). Pour compiler en local (version `dev`), activez un environnement virtuel Python 3.13 et installez GNU Make et un compilateur C++17.
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -132,21 +141,24 @@ make test
 make release
 ```
 
-compile les deux images de distribution dans `release/` :
+compile les quatre images de distribution dans `release/` :
 
 | Fichier | Comment flasher |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-full.bin` | à écrire à l'offset **0x0** avec esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `Cardputer-Keyboard-Mouse-curated-full.bin` | à écrire à l'offset **0x0** avec esptool / M5Burner |
+| `Cardputer-Keyboard-Mouse-standard-full.bin` | à écrire à l'offset **0x0** avec esptool / M5Burner |
+| `Cardputer-Keyboard-Mouse-curated-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `Cardputer-Keyboard-Mouse-standard-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
 ```
 
 ### Compilation depuis les sources (PlatformIO)
 
 ```bash
 pio run -e cardputer-adv            # build
+pio run -e cardputer-adv-standard   # Standard
 pio run -e cardputer-adv -t upload  # flash over USB
 pio test -e native                  # unit tests (no hardware needed)
 ```

@@ -17,6 +17,7 @@ struct Settings {
     uint8_t bleSlot      = 0;   // 0..2
     uint8_t brightness   = 80;  // screen backlight percent, 20..100 (menu steps by 20)
     uint8_t orientation  = 0;   // landscape: 0=auto, 1=normal, 2=flipped
+    uint8_t dictation    = 0;   // Fn+V: 0=off, 1=Windows, 2=macOS/custom, 3=ChromeOS
     Language language    = Language::English;
     char    bleName[32]  = "Cardputer-Keyboard-Mouse";
 

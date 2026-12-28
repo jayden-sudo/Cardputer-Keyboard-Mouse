@@ -1,5 +1,6 @@
 #include "menu.h"
 #include "translations.h"
+#include "ir_presets.h"
 
 #include <cstdio>
 #include <cstring>
@@ -26,6 +27,19 @@ constexpr const char* kFirmwareVersion = "dev";
 const char* kNamePresets[] = {"Cardputer-Keyboard-Mouse", "Cardputer-KBM", "M5Cardputer HID"};
 constexpr uint8_t kNamePresetCount = 3;
 
+// Keep the suffix visible so that split remotes and similar model names can
+// be distinguished. File names may contain multi-byte UTF-8 characters.
+const char* fileLabel(const char* name, size_t limit, char* buf) {
+    const size_t len = strlen(name);
+    if (len <= limit) return name;
+    size_t prefix = limit / 2;
+    size_t suffix = len - (limit - prefix - 3);
+    while (prefix && (name[prefix] & 0xc0) == 0x80) --prefix;
+    while ((name[suffix] & 0xc0) == 0x80) ++suffix;
+    snprintf(buf, limit + 1, "%.*s...%s", static_cast<int>(prefix), name, name + suffix);
+    return buf;
+}
+
 }
 
 void Menu::open() {
@@ -48,6 +62,10 @@ void Menu::handleKey(uint8_t keyId) {
     dirty_ = true;
 
     switch (view_) {
+        case View::Remote:
+        case View::IrFiles:
+            handleRemote(keyId, back);
+            return;
         case View::ConfirmTransport:
             if (keyId == keyid::Enter) {
                 host_.onTransportChange(settings_.transport == 0 ? 1 : 0);  // reboots
@@ -100,6 +118,16 @@ void Menu::activate() {
         case ItClearBonds:
             view_ = View::ConfirmClear;
             break;
+        case ItRemote:
+            view_ = View::Remote;
+            sent_ = false;
+            irNotice_ = nullptr;
+            if (!fromFile_) ui::preset::devices[preset_].load(remote_, settings_.language);
+            break;
+        case ItDictation:
+            settings_.dictation = (settings_.dictation + 1) % 4;
+            host_.onSettingsChanged();
+            break;
         case ItSens:
             settings_.sensLevel = settings_.sensLevel >= 5 ? 1 : settings_.sensLevel + 1;
             host_.onSettingsChanged();
@@ -149,10 +177,178 @@ void Menu::activate() {
     }
 }
 
+void Menu::showFiles(int offset, int row) {
+    view_ = View::IrFiles;
+    fromFile_ = false;
+    button_ = 0;
+    favorite_ = false;
+    host_.listIr(folder_, offset, files_, filter_);
+    row_ = row < files_.count ? row : 0;
+    positions_[depth_] = offset + row_;
+}
+
+void Menu::handleRemote(uint8_t key, bool back) {
+    const bool left = key == keyid::Comma, right = key == keyid::Slash;
+    const bool up = key == keyid::Semicolon, down = key == keyid::Dot;
+    constexpr int rows = ir::Page::kRows;
+    int& pos = positions_[depth_];
+    sent_ = false;
+    irNotice_ = nullptr;
+    const bool embedded = strncmp(folder_, "/IR", 3) == 0;
+    const KeyAction action = lookup(key, false);
+    const uint8_t usage = action.cls == KeyClass::HidKey ? action.code : 0;
+    if (view_ == View::IrFiles) {
+        const size_t typed = strlen(filter_);
+        if (embedded && usage >= 0x04 && usage <= 0x27 && typed < sizeof(filter_) - 1) {
+            filter_[typed] = "abcdefghijklmnopqrstuvwxyz1234567890"[usage - 4];
+            filter_[typed + 1] = '\0';
+            showFiles(0, 0);
+        } else if (key == keyid::Backspace && typed) {
+            filter_[typed - 1] = '\0';
+            showFiles(0, 0);
+        } else if (key == keyid::Tab || (back && depth_ == 0)) {
+            activate(); // return to the built-in preset
+        } else if (back) {
+            filter_[0] = '\0';
+            *strrchr(folder_, '/') = '\0';
+            const int saved = positions_[--depth_];
+            showFiles(saved - saved % rows, saved % rows);
+        } else if ((left || (up && !row_)) && pos >= rows) {
+            showFiles(pos - row_ - rows, left ? 0 : rows - 1);
+        } else if ((right || (down && row_ + 1 == files_.count)) && files_.more) {
+            showFiles(pos - row_ + rows, 0);
+        } else if (up && row_ > 0) {
+            --row_;
+            --pos;
+        } else if (down && row_ + 1 < files_.count) {
+            ++row_;
+            ++pos;
+        } else if (key == keyid::Enter && files_.count) {
+            const auto& entry = files_.entries[row_];
+            char path[sizeof(folder_)];
+            const int n = snprintf(path, sizeof(path), "%s/%s", folder_, entry.name);
+            if (n < 0 || static_cast<size_t>(n) >= sizeof(path)) return;
+            if (entry.folder) {
+                if (depth_ + 1 >= static_cast<int>(std::size(positions_))) return;
+                strcpy(folder_, path);
+                if (typed) pos = 0; // the parent's filter is cleared on descent
+                filter_[0] = '\0';
+                ++depth_;
+                showFiles(0, 0);
+            } else {
+                strcpy(file_, path);
+                host_.loadIr(path, remote_);
+                fromFile_ = true;
+                view_ = View::Remote;
+            }
+        }
+        return;
+    }
+
+    if (usage == 0x05 || key == keyid::Tab) { // B = built-in library, Tab = card
+        const bool wantLibrary = usage == 0x05;
+        if (wantLibrary != embedded) {
+            strcpy(folder_, wantLibrary ? "/IR" : "/infrared");
+            filter_[0] = '\0';
+            depth_ = 0;
+            showFiles(0, 0);
+        } else {
+            showFiles(pos - pos % rows, pos % rows);
+        }
+    } else if (usage == 0x09) { // F = save this built-in file or recall it from presets
+        if (fromFile_ && !favorite_) {
+            if (embedded && remote_.size()) {
+                irNotice_ = host_.saveFavorite(file_) ? ui::irSaved(settings_.language)
+                                                     : ui::irSaveError(settings_.language);
+            }
+        } else if (!fromFile_) {
+            if (host_.readFavorite(file_, sizeof(file_))) {
+                host_.loadIr(file_, remote_);
+                button_ = 0;
+                fromFile_ = favorite_ = true;
+            } else {
+                irNotice_ = ui::irNoFavorite(settings_.language);
+            }
+        }
+    } else if (back && favorite_) {
+        favorite_ = fromFile_ = false;
+        button_ = 0;
+        activate();
+    } else if (back && fromFile_) {
+        showFiles(pos - pos % rows, pos % rows);
+    } else if (back) {
+        view_ = View::List;
+    } else if (left || right) {
+        constexpr size_t count = std::size(ui::preset::devices);
+        if (!fromFile_) preset_ = (preset_ + (left ? count - 1 : 1)) % count;
+        favorite_ = fromFile_ = false;
+        button_ = 0;
+        activate();
+    } else if (remote_.size()) {
+        const size_t count = remote_.size();
+        if (up || down) {
+            button_ = (button_ + (up ? count - 1 : 1)) % count;
+        } else if (key == keyid::Enter || (key >= 1 && key <= 9 && key <= count)) {
+            if (key != keyid::Enter) button_ = key - 1; // physical 1..9
+            host_.sendIr(remote_[button_].signal);
+            sent_ = true;
+        }
+    }
+}
+
+void Menu::drawRemote(IDisplay& d) {
+    const auto lang = settings_.language;
+    const bool browsing = view_ == View::IrFiles;
+    char buf[64];
+    d.fillRect(0, 0, d.width(), 17, kSelBg);
+    const char* title = browsing ? strrchr(folder_, '/') + 1 :
+        (fromFile_ ? strrchr(file_, '/') + 1 : ui::preset::devices[preset_].name);
+    char label[36];
+    const bool library = browsing && strncmp(folder_, "/IR", 3) == 0;
+    if (browsing)
+        snprintf(buf, sizeof(buf), "%s  %s", fileLabel(title, 16, label),
+                 library ? (*filter_ ? filter_ : ui::irSearch(lang)) : "SD");
+    else
+        snprintf(buf, sizeof(buf), "%s%s", favorite_ ? "* " : "", fileLabel(title, 19, label));
+    d.drawText(4, 2, buf, kText, 1);
+    if (!browsing) {
+        snprintf(buf, sizeof(buf), "B %s  Tab SD", ui::irLibrary(lang));
+        d.drawText(126, 2, buf, kWarn, 1);
+    }
+    const int count = browsing ? files_.count : static_cast<int>(remote_.size());
+    const int selected = browsing ? row_ : static_cast<int>(button_);
+    const int first = selected / ir::Page::kRows * ir::Page::kRows;
+    if (!count) {
+        d.drawText(5, 48, browsing ? ui::irEmpty(lang) : ui::irInvalid(lang), kWarn, 1);
+        if (browsing && !library) d.drawText(5, 72, "/infrared/*.ir", kText, 1);
+    }
+    for (int i = first; i < count && i < first + ir::Page::kRows; ++i) {
+        const int y = 20 + (i - first) * 16;
+        if (i == selected) d.fillRect(0, y - 2, d.width(), 16, kSelBg);
+        if (browsing) {
+            const auto& entry = files_.entries[i];
+            snprintf(buf, sizeof(buf), "%c %s", entry.folder ? '>' : ' ', fileLabel(entry.name, 35, label));
+        } else {
+            snprintf(buf, sizeof(buf), "%2d  %s", i + 1, fileLabel(remote_[i].name, 25, label));
+        }
+        d.drawText(5, y, buf, kText, 1);
+        if (i == selected && sent_) d.drawText(183, y, ui::irSent(lang), kWarn, 1);
+        if (browsing && i == ir::Page::kRows - 1 && files_.more)
+            d.drawText(230, y, ">", kWarn, 1);
+    }
+    d.drawText(3, 119, irNotice_ ? irNotice_ : browsing ? ui::irFiles(lang) : ui::irKeys(lang),
+               irNotice_ ? kWarn : kDim, 1);
+}
+
 void Menu::formatValue(uint8_t item, char* buf, unsigned cap) const {
     switch (item) {
         case ItTransport: snprintf(buf, cap, "%s", settings_.transport == 1 ? "USB" : "BLE"); break;
         case ItLanguage:  snprintf(buf, cap, "%s", ui::languageName(settings_.language)); break;
+        case ItDictation: {
+            const char* choices[] = {ui::disabled(settings_.language), "Windows", "Mac/Custom", "ChromeOS"};
+            snprintf(buf, cap, "%s", choices[settings_.dictation <= 3 ? settings_.dictation : 0]);
+            break;
+        }
         case ItSlot:      snprintf(buf, cap, "%u", settings_.bleSlot + 1); break;
         case ItSens:      snprintf(buf, cap, "%u", settings_.sensLevel); break;
         case ItClutch:    snprintf(buf, cap, "%s", ui::clutch[settings_.clutchMode <= 3 ? settings_.clutchMode : 0](settings_.language)); break;
@@ -173,7 +369,9 @@ void Menu::draw(IDisplay& d) {
     d.clear(kBg);
     char buf[64];
 
-    if (view_ == View::ConfirmTransport) {
+    if (view_ == View::Remote || view_ == View::IrFiles) {
+        drawRemote(d);
+    } else if (view_ == View::ConfirmTransport) {
         d.drawText(8, 12, ui::change(lang), kText, 2);
         d.drawText(8, 48, settings_.transport == 1 ? "USB -> BLE" : "BLE -> USB", kWarn, 2);
         d.drawText(8, 84, ui::reboot(lang), kDim, 1);
@@ -186,7 +384,12 @@ void Menu::draw(IDisplay& d) {
     } else if (view_ == View::About) {
         d.drawText(8, 12, ui::items[ItAbout](lang), kText, 2);
         d.drawText(8, 46, "Cardputer-Keyboard-Mouse", kText, 1);
-        snprintf(buf, sizeof(buf), "%s %s", ui::version(lang), kFirmwareVersion);
+#ifdef IR_STANDARD
+        const char* edition = "Standard";
+#else
+        const char* edition = "Curated";
+#endif
+        snprintf(buf, sizeof(buf), "%s %s  %s", ui::version(lang), kFirmwareVersion, edition);
         d.drawText(8, 66, buf, kDim, 1);
         snprintf(buf, sizeof(buf), "%s  %s", ui::storage(lang), host_.backendName());
         d.drawText(8, 83, buf, kDim, 1);

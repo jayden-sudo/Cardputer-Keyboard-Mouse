@@ -21,6 +21,8 @@ constexpr Text items[] = {
     {"Language", "语言", "語言", "Langue", "Lingua", "Idioma"},
     {"BLE host slot", "蓝牙槽位", "藍牙插槽", "Profil BLE", "Profilo BLE", "Perfil BLE"},
     {"Clear pairing", "清除配对", "清除配對", "Effacer les liens", "Elimina legami", "Apagar pares"},
+    {"IR remote", "红外遥控", "紅外線遙控", "Télécommande IR", "Telecomando IR", "Controle IR"},
+    {"Fn+V dictation", "Fn+V 主机听写", "Fn+V 主機聽寫", "Dictée Fn+V", "Dettatura Fn+V", "Ditado Fn+V"},
     {"Sensitivity", "灵敏度", "靈敏度", "Sensibilité", "Sensibilità", "Sensibilidade"},
     {"Clutch mode", "离合模式", "離合模式", "Embrayage", "Frizione", "Embreagem"},
     {"Cursor source", "光标控制", "游標控制", "Source du curseur", "Sorgente cursore", "Fonte do cursor"},
@@ -30,6 +32,17 @@ constexpr Text items[] = {
     {"Device name", "设备名称", "裝置名稱", "Nom de l'appareil", "Nome dispositivo", "Nome do aparelho"},
     {"About", "关于", "關於", "À propos", "Informazioni", "Sobre"},
 };
+constexpr Text disabled{"Off", "关闭", "關閉", "Non", "No", "Não"};
+constexpr Text irKeys{", / device  ; . key  Enter send  F *", ", / 设备  ; . 按键  Enter 发射  F 收藏", ", / 裝置  ; . 按鍵  Enter 發射  F 收藏", ", / appareil  ; . touche  Enter  F *", ", / device  ; . tasto  Enter  F *", ", / aparelho  ; . tecla  Enter  F *"};
+constexpr Text irSearch{"Type to filter", "键入筛选", "輸入篩選", "Filtrer", "Filtra", "Filtrar"};
+constexpr Text irLibrary{"Library", "内置", "內建", "Base", "Archivio", "Acervo"};
+constexpr Text irNoFavorite{"No favorite", "暂无收藏", "尚無收藏", "Aucun favori", "Nessun preferito", "Sem favorito"};
+constexpr Text irSaved{"Saved", "已收藏", "已收藏", "Enregistré", "Salvato", "Salvo"};
+constexpr Text irSaveError{"Save failed", "收藏失败", "儲存失敗", "Échec", "Errore", "Falha"};
+constexpr Text irFiles{", / page   ; . select   Enter   BS", ", / 翻页   ; . 选择   Enter   BS", ", / 換頁   ; . 選擇   Enter   BS", ", / page  ; . choisir  Enter  BS", ", / pagina  ; . scegli  Enter  BS", ", / página  ; . seleção  Enter  BS"};
+constexpr Text irEmpty{"No IR files", "未找到红外文件", "找不到紅外線檔案", "Aucun fichier IR", "Nessun file IR", "Sem arquivos IR"};
+constexpr Text irInvalid{"No supported keys", "无可用按键或文件过大", "無可用按鍵或檔案過大", "Aucune touche compatible", "Nessun tasto compatibile", "Nenhuma tecla compatível"};
+constexpr Text irSent{"Sent", "已发射", "已發射", "Envoyé", "Inviato", "Enviado"};
 constexpr Text languageName{"English", "简体中文", "繁體中文", "Français", "Italiano", "Português"};
 constexpr Text orientations[] = {
     {"Auto", "自动", "自動", "Auto", "Auto", "Auto"},

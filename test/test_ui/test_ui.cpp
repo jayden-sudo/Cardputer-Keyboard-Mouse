@@ -16,6 +16,38 @@ struct Host : MenuHost {
     int clears = 0;
     int slot = -1;
     int switches = 0;
+    int sends = 0;
+    std::string favorite;
+    bool saveFavorite(const char* path) override { favorite = path; return true; }
+    bool readFavorite(char* path, size_t cap) override {
+        if (favorite.empty()) return false;
+        snprintf(path, cap, "%s", favorite.c_str());
+        return true;
+    }
+    ir::Signal last{};
+    void sendIr(const ir::Signal& signal) override { ++sends; last = signal; }
+    void listIr(const char* path, int offset, ir::Page& page, const char* filter) override {
+        page = {};
+        if (std::string(path) == "/IR" && std::string(filter) == "a") {
+            page.count = 1;
+            page.entries[0] = {"AC.ir", false};
+        } else if (std::string(path) == "/infrared") {
+            page.more = offset == 0;
+            page.count = page.more ? 6 : 1;
+            page.entries[0] = page.more ? ir::Page::Entry{"ACs", true} : ir::Page::Entry{"TVs", true};
+        } else if (std::string(path) == "/infrared/TVs") {
+            page.count = 2;
+            page.entries[0] = {"sample.ir", false};
+            page.entries[1] = {"invalid.ir", false};
+        }
+    }
+    void loadIr(const char* path, ir::Remote& remote) override {
+        remote.clear();
+        if (std::string(path) == "/infrared/TVs/sample.ir")
+            remote.add("Custom", {ir::Protocol::Nec, 5, 1});
+        if (std::string(path) == "/IR/AC.ir")
+            remote.add("Cooling", {ir::Protocol::Nec, 1, 5});
+    }
     void onSettingsChanged() override { ++saves; }
     void onClearBonds() override { ++clears; }
     void onTransportChange(uint8_t) override {}
@@ -59,6 +91,114 @@ void test_enter_cycles_visible_ble_slot_once_per_press() {
         TEST_ASSERT_EQUAL(host.slot, settings.bleSlot);
         TEST_ASSERT_TRUE(screen.contains(("BLE host slot\n" + std::to_string(host.slot + 1) + "\n").c_str()));
     }
+}
+
+void test_remote_only_transmits_on_explicit_keypress() {
+    Settings settings;
+    settings.language = Language::Simplified;
+    Host host;
+    Screen screen;
+    Menu menu(settings, host);
+    menu.open();
+    for (int i = 0; i < 4; ++i) menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Enter);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("Samsung TV"));
+    TEST_ASSERT_TRUE(screen.contains("电源"));
+    menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Fn);
+    TEST_ASSERT_EQUAL(0, host.sends);
+    menu.handleKey(keyid::Enter);
+    TEST_ASSERT_EQUAL(1, host.sends);
+    TEST_ASSERT_TRUE(host.last.protocol == ir::Protocol::Samsung);
+    TEST_ASSERT_EQUAL(7, host.last.command);
+    menu.handleKey(keyid::Slash);
+    menu.handleKey(1);
+    TEST_ASSERT_EQUAL(2, host.sends);
+    TEST_ASSERT_TRUE(host.last.protocol == ir::Protocol::Nec);
+    TEST_ASSERT_EQUAL(4, host.last.address);
+    TEST_ASSERT_EQUAL(8, host.last.command);
+    menu.handleKey(keyid::Backspace);
+    TEST_ASSERT_TRUE(menu.isOpen());
+    menu.handleKey(keyid::Backspace);
+    TEST_ASSERT_FALSE(menu.isOpen());
+    TEST_ASSERT_EQUAL(0, host.saves);
+}
+
+void test_remote_browses_sd_and_never_reuses_a_failed_load() {
+    Settings settings;
+    Host host;
+    Screen screen;
+    Menu menu(settings, host);
+    menu.open();
+    for (int i = 0; i < 4; ++i) menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(keyid::Tab);
+    menu.handleKey(keyid::Slash);
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(keyid::Enter);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("Custom"));
+    TEST_ASSERT_EQUAL(0, host.sends);
+    menu.handleKey(keyid::Enter);
+    TEST_ASSERT_EQUAL(1, host.sends);
+    TEST_ASSERT_EQUAL(5, host.last.address);
+    menu.handleKey(keyid::Backtick);
+    menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(1);
+    TEST_ASSERT_EQUAL(1, host.sends);
+    menu.handleKey(keyid::Backtick);
+    menu.handleKey(keyid::Backtick);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("TVs"));
+    menu.handleKey(keyid::Tab);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("Samsung TV"));
+}
+
+void test_library_filter_and_favorite_do_not_transmit() {
+    Settings settings;
+    Host host;
+    Screen screen;
+    Menu menu(settings, host);
+    menu.open();
+    for (int i = 0; i < 4; ++i) menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(49); // B
+    menu.handleKey(30); // A
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("AC.ir"));
+    menu.handleKey(keyid::Enter);
+    menu.handleKey(33); // F
+    TEST_ASSERT_EQUAL_STRING("/IR/AC.ir", host.favorite.c_str());
+    menu.handleKey(keyid::Comma);
+    menu.handleKey(33);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("Cooling"));
+    TEST_ASSERT_EQUAL(0, host.sends);
+    menu.handleKey(keyid::Enter);
+    TEST_ASSERT_EQUAL(5, host.last.command);
+    menu.handleKey(keyid::Backspace);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("Samsung TV"));
+}
+
+void test_dictation_setting_cycles_without_triggering_shortcut() {
+    Settings settings;
+    Host host;
+    Screen screen;
+    Menu menu(settings, host);
+    menu.open();
+    for (int i = 0; i < 5; ++i) menu.handleKey(keyid::Dot);
+    for (auto label : {"Windows", "Mac/Custom", "ChromeOS", "Off"}) {
+        menu.handleKey(keyid::Enter);
+        menu.draw(screen);
+        TEST_ASSERT_TRUE(screen.contains(label));
+    }
+    TEST_ASSERT_EQUAL(4, host.saves);
+    TEST_ASSERT_EQUAL(0, settings.dictation);
 }
 
 void test_landscape_rotation_needs_sustained_tilt() {
@@ -149,6 +289,10 @@ void test_clear_pairing_requires_ble_and_confirmation() {
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_enter_cycles_visible_ble_slot_once_per_press);
+    RUN_TEST(test_remote_only_transmits_on_explicit_keypress);
+    RUN_TEST(test_remote_browses_sd_and_never_reuses_a_failed_load);
+    RUN_TEST(test_library_filter_and_favorite_do_not_transmit);
+    RUN_TEST(test_dictation_setting_cycles_without_triggering_shortcut);
     RUN_TEST(test_landscape_rotation_needs_sustained_tilt);
     RUN_TEST(test_orientation_menu_keeps_selection_on_repaint);
     RUN_TEST(test_language_switch_refreshes_menu_and_status);

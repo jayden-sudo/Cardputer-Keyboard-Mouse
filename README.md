@@ -12,6 +12,7 @@ phone or tablet — over **Bluetooth LE** or **USB-C**.
   accelerometer (arrow-key cursor as fallback)
 - 📶 **3 Bluetooth slots** — stay paired with up to 3 devices and hop between them
 - ⚙️ **On-device settings menu** — settings saved to the TF card
+- **Infrared remote** — ten built-in remotes and a TF card browser for `.ir` files
 - Works with Windows / macOS / Linux / Android / iPadOS / iOS
 
 ![work1](docs/images/1.jpeg)
@@ -103,6 +104,7 @@ Navigate with `;` up, `.` down, **Enter** select, `` ` `` / **Backspace** back.
 | **Language** | Press Enter to cycle the display language. The choice is saved automatically. The keyboard keeps its US layout. |
 | **BLE host slot** | Press Enter to cycle 1 → 2 → 3 → 1. Each slot has its own Bluetooth identity. In USB mode this selects the slot for the next BLE session. |
 | **Clear pairing** (BLE) | removes the bonds of **all 3 slots** — also remove the device on the hosts |
+| **IR remote** | [Control an appliance](#infrared-remote) with the built-in IR emitter |
 | **Sensitivity** | tilt cursor speed, 1–5 |
 | **Clutch mode** | default / hold-to-move / hold-to-freeze / always-on |
 | **Cursor source** | tilt / arrow keys |
@@ -118,11 +120,36 @@ is present.
 
 The default is `language=en`. Replace `en` with `zh-CN`, `zh-TW`, `fr`, `it` or `pt` to change the display language.
 
+## Infrared remote
+
+Hold **BtnA** and select **IR remote**. Point the emitter at the appliance. No computer, pairing or TF card is needed for the presets. HID stays paused while the menu is open.
+
+| Key | Remote | TF card browser |
+| --- | --- | --- |
+| `,` / `/` | Previous / next preset, or return from a file to presets | Previous / next page |
+| `;` / `.` | Select a command | Select a folder or file |
+| **Enter** | Send the selected command once | Open the selection without transmitting |
+| **1–9** | Send the corresponding numbered command | — |
+| **Tab** | Browse `/infrared/` | Return to presets |
+| **Backspace** | Return to the menu or file list | Go up one level |
+
+Presets cover Samsung, LG, Sony, Panasonic and TCL TVs, a Midea air conditioner, a Honeywell fan, an Epson projector, a Yamaha receiver and RGB lights. Compatibility varies by model. “Sent” indicates local transmission only. The built-in emitter cannot learn codes.
+
+For more models, copy individual [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) folders into `/infrared/` or reuse a [Bruce infrared folder](https://github.com/BruceDevices/firmware/tree/main/sd_files/infrared). See [models, supported protocols and limits](docs/infrared.md).
+
+**Press B** to browse the offline library. Type letters or digits to filter the current folder, use Backspace to erase a character, or the backtick to go up. Open a built-in file and press **F** to save one favorite in internal storage. Press **F** on a preset to recall it. Opening a file never sends a command.
+
+**Curated** includes 2,013 source remotes and retains the default two-slot partition table. **Standard** includes all 8,859 readable source remotes, including the batch-converted collection. Its standalone image uses one 7 MiB app partition. Both work offline. Back up local data before switching layouts. For M5Launcher use only the matching `-app.bin` and check available contiguous space. The full image replaces the bootloader and partition table.
+
+## Host dictation
+
+In Settings → **Fn+V dictation**, press Enter to select Windows (Win+H), Mac/Custom (Ctrl+Shift+D), ChromeOS (Launcher+D) or Off (default). Enable dictation on the host and assign the matching shortcut for Mac/Custom. In keyboard or combo mode focus a text field, press **Fn+V** once, and speak into the host microphone. The keyboard sends only a shortcut over BLE or USB. The host controls recording, permissions, recognition and network use. Select the correct profile when switching hosts.
+
 ## Flashing
 
 ### Pre-built images
 
-A pushed `vX.Y.Z` tag runs the native tests and publishes both images to [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases) after a successful build. Local builds show `dev` in About. To build both images locally, use an active Python 3.13 virtual environment, GNU Make and a C++17 compiler.
+A pushed `vX.Y.Z` tag runs the native tests and publishes all four images to [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases) after a successful build. Local builds show `dev` in About. To build all four images locally, use an active Python 3.13 virtual environment, GNU Make and a C++17 compiler.
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -130,21 +157,24 @@ make test
 make release
 ```
 
-builds both distribution images into `release/`:
+builds all four distribution images into `release/`:
 
 | File | How to flash |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-full.bin` | write at offset **0x0** with esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `Cardputer-Keyboard-Mouse-curated-full.bin` | write at offset **0x0** with esptool / M5Burner |
+| `Cardputer-Keyboard-Mouse-standard-full.bin` | write at offset **0x0** with esptool / M5Burner |
+| `Cardputer-Keyboard-Mouse-curated-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `Cardputer-Keyboard-Mouse-standard-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
 ```
 
 ### Build from source (PlatformIO)
 
 ```bash
 pio run -e cardputer-adv            # build
+pio run -e cardputer-adv-standard   # Standard
 pio run -e cardputer-adv -t upload  # flash over USB
 pio test -e native                  # unit tests (no hardware needed)
 ```

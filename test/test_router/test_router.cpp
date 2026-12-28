@@ -108,6 +108,151 @@ void test_keyboard_mode_no_mouse_actions() {
     TEST_ASSERT_FALSE(out.msDirty);
 }
 
+// ---- Fn+V host dictation ------------------------------------------------
+
+void test_dictation_shortcuts_once_per_press() {
+    struct Case { uint8_t mode, profile, modifiers, usage; };
+    const Case cases[] = {
+        {0, 1, mod::LGui, 0x0B},
+        {2, 2, mod::LCtrl | mod::LShift, 0x07},
+        {2, 3, mod::LGui, 0x07},
+    };
+    for (const auto& c : cases) {
+        Fixture f(c.mode);
+        f.settings.dictation = c.profile;
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        auto out = f.router.collect(1000);
+        TEST_ASSERT_TRUE(out.kbDirty);
+        TEST_ASSERT_EQUAL_UINT8(c.modifiers, out.kb.modifiers);
+        TEST_ASSERT_EQUAL(1, reportKeyCount(out.kb));
+        TEST_ASSERT_EQUAL_UINT8(c.usage, out.kb.keys[0]);
+        if (c.mode == 2) TEST_ASSERT_FALSE(f.router.cursorMoveEnabled());
+        out = f.router.collect(1004);
+        TEST_ASSERT_TRUE(out.kbDirty);
+        TEST_ASSERT_TRUE(out.kb == KeyboardReport{});
+        f.key(keyid::KeyV, true);  // repeated down event
+        TEST_ASSERT_FALSE(f.router.collect(1500).kbDirty);
+        f.key(keyid::KeyV, false);
+        f.key(keyid::KeyV, true);
+        TEST_ASSERT_TRUE(f.router.collect(1504).kbDirty);
+        f.key(keyid::Fn, false);
+        f.key(keyid::KeyV, false);
+        out = f.router.collect(1508);
+        TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+        f.key(keyid::KeyV, true);
+        out = f.router.collect(1512);
+        TEST_ASSERT_EQUAL_UINT8(0x19, out.kb.keys[0]);  // plain V
+        TEST_ASSERT_EQUAL_UINT8(0, out.kb.modifiers);
+    }
+}
+
+void test_dictation_off_invalid_or_mouse() {
+    Fixture f;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(f.router.collect(1000).kbDirty);
+    f.key(keyid::KeyV, false);
+    f.settings.dictation = 4;
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(f.router.collect(1004).kbDirty);
+
+    Fixture mouse(1);
+    mouse.settings.dictation = 1;
+    mouse.key(keyid::Fn, true);
+    mouse.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(mouse.router.collect(1000).kbDirty);
+}
+
+void test_dictation_never_combines_with_other_keys() {
+    const uint8_t others[] = {42, kA, keyid::Opt};
+    for (auto id : others) {
+        Fixture f;
+        f.settings.dictation = 1;
+        f.key(id, true);
+        auto before = f.router.collect(1000);
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        TEST_ASSERT_FALSE(f.router.collect(1004).kbDirty);
+        f.key(id, false);
+        auto out = f.router.collect(1008);
+        TEST_ASSERT_EQUAL(before.kbDirty, out.kbDirty);
+        TEST_ASSERT_TRUE(out.kb == KeyboardReport{});
+    }
+    Fixture f;
+    f.settings.dictation = 2;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    f.key(keyid::Comma, true);  // later in the same scan
+    auto out = f.router.collect(1000);
+    TEST_ASSERT_EQUAL_UINT8(0, out.kb.modifiers);
+    TEST_ASSERT_EQUAL_UINT8(0x50, out.kb.keys[0]);
+}
+
+void test_dictation_retry_and_isolated_release() {
+    Fixture f;
+    f.settings.dictation = 1;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    auto press = f.router.collect(1000);
+    f.router.keepKbDirty();
+    auto out = f.router.collect(1004);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == press.kb);
+    f.key(keyid::Fn, false);
+    f.key(kA, true);
+    out = f.router.collect(1008);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    f.router.keepKbDirty();
+    out = f.router.collect(1012);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    out = f.router.collect(1016);
+    TEST_ASSERT_EQUAL_UINT8(0x04, out.kb.keys[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, out.kb.modifiers);
+}
+
+void test_dictation_cancel_on_release_after_failed_send() {
+    Fixture f;
+    f.settings.dictation = 1;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_TRUE(f.router.collect(1000).kbDirty);
+    f.router.keepKbDirty();
+    f.key(keyid::KeyV, false);
+    auto out = f.router.collect(1004);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_FALSE(f.router.collect(1008).kbDirty);
+}
+
+void test_dictation_mode_switch_and_menu_cancel() {
+    Fixture f;
+    f.settings.dictation = 3;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_TRUE(f.router.collect(1000).kbDirty);
+    f.key(keyid::Space, true);
+    auto out = f.router.collect(1004);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_TRUE(f.router.mode() == InputMode::Keyboard);
+    f.key(keyid::Space, false);
+    f.key(keyid::KeyV, false);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_EQUAL_UINT8(0x07, f.router.collect(1008).kb.keys[0]);
+    f.router.setSuspended(true);
+    out = f.router.collect(1012);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    f.router.keepKbDirty();
+    out = f.router.collect(1016);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_FALSE(out.msDirty);
+    f.key(keyid::KeyV, false);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(f.router.collect(1020).kbDirty);
+    f.router.setSuspended(false);
+    out = f.router.collect(1024);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_FALSE(f.router.collect(1028).kbDirty);
+}
+
 // ---- Fn+Space mode switch ----------------------------------------------
 
 void test_fn_space_cycles_without_leaking_space() {
@@ -572,6 +717,12 @@ int main(int, char**) {
     RUN_TEST(test_keyboard_mode_plain_and_fn_layer);
     RUN_TEST(test_keyboard_mode_modifiers);
     RUN_TEST(test_keyboard_mode_no_mouse_actions);
+    RUN_TEST(test_dictation_shortcuts_once_per_press);
+    RUN_TEST(test_dictation_off_invalid_or_mouse);
+    RUN_TEST(test_dictation_never_combines_with_other_keys);
+    RUN_TEST(test_dictation_retry_and_isolated_release);
+    RUN_TEST(test_dictation_cancel_on_release_after_failed_send);
+    RUN_TEST(test_dictation_mode_switch_and_menu_cancel);
     RUN_TEST(test_fn_space_cycles_without_leaking_space);
     RUN_TEST(test_mode_switch_releases_held_keys);
     RUN_TEST(test_6kro_overflow_drops_newest);

@@ -104,6 +104,7 @@ enquanto aberto). Navegue com `;` para cima, `.` para baixo, **Enter** seleciona
 | **Idioma** | Enter alterna o idioma e salva a escolha. O teclado mantém o layout americano. |
 | **Perfil BLE** | Pressione Enter para alternar entre os perfis 1 → 2 → 3 → 1. Cada um tem sua própria identidade Bluetooth. Em USB, a seleção vale para a próxima sessão BLE. |
 | **Apagar pares** (BLE) | remove os vínculos dos **3 slots** — remova também o dispositivo nos hosts |
+| **Controle IR** | Controle um aparelho ou navegue por `/infrared/` no cartão TF |
 | **Sensibilidade** | velocidade do cursor por inclinação, 1–5 |
 | **Embreagem** | padrão / segurar-para-mover / segurar-para-congelar / sempre ativo |
 | **Fonte do cursor** | inclinação / teclas de seta |
@@ -119,11 +120,19 @@ quando não há cartão.
 
 Padrão `language=en`. Outros valores `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
 
+## Controle IR
+
+Segure **BtnA** e escolha **Controle IR**. Use `,` e `/` para alternar entre os dez perfis e `;` e `.` para selecionar um comando. Aponte para o receptor e pressione **Enter** para enviar ou **1–9** para enviar diretamente o comando numerado. **Backspace** volta à tela anterior. **Tab** abre os [arquivos `.ir`](../README.md#infrared-remote) do cartão TF. A compatibilidade varia conforme o modelo. O emissor funciona sem computador e não aprende códigos.
+
+Pressione **B** para abrir a biblioteca interna e digite para filtrar a pasta. **F** salva um arquivo interno como favorito e o recupera na tela de perfis. Curated inclui 2.013 arquivos de origem e Standard inclui 8.859. Confira o espaço no M5Launcher e use `-app.bin`. Faça backup antes de instalar a imagem completa Standard com uma única partição de aplicativo.
+
+**Ditado Fn+V** vem desativado. Selecione Windows (Win+H), Mac/Custom (Ctrl+Shift+D configurado manualmente) ou ChromeOS (Launcher+D). No modo teclado ou combinado, **Fn+V** inicia o ditado no dispositivo conectado, usando o microfone dele.
+
 ## Gravação
 
 ### Imagens pré-compiladas
 
-O envio de uma tag `vX.Y.Z` inicia os testes nativos e a compilação. Se ambos passarem, as duas imagens serão publicadas em [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases). Para compilar localmente (versão `dev`), ative um ambiente virtual Python 3.13 e instale o GNU Make e um compilador C++17.
+O envio de uma tag `vX.Y.Z` inicia os testes nativos e a compilação. Se ambos passarem, as quatro imagens serão publicadas em [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). Para compilar localmente (versão `dev`), ative um ambiente virtual Python 3.13 e instale o GNU Make e um compilador C++17.
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -131,21 +140,24 @@ make test
 make release
 ```
 
-compila as duas imagens de distribuição em `release/`:
+compila as quatro imagens de distribuição em `release/`:
 
 | Arquivo | Como gravar |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-full.bin` | gravar no offset **0x0** com esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-app.bin` | copiar para o cartão TF e instalar pelo [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `Cardputer-Keyboard-Mouse-curated-full.bin` | gravar no offset **0x0** com esptool / M5Burner |
+| `Cardputer-Keyboard-Mouse-standard-full.bin` | gravar no offset **0x0** com esptool / M5Burner |
+| `Cardputer-Keyboard-Mouse-curated-app.bin` | copiar para o cartão TF e instalar pelo [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `Cardputer-Keyboard-Mouse-standard-app.bin` | copiar para o cartão TF e instalar pelo [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
 ```
 
 ### Compilar do código-fonte (PlatformIO)
 
 ```bash
 pio run -e cardputer-adv            # build
+pio run -e cardputer-adv-standard   # Standard
 pio run -e cardputer-adv -t upload  # flash over USB
 pio test -e native                  # unit tests (no hardware needed)
 ```

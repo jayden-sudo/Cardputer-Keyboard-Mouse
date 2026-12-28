@@ -10,6 +10,7 @@
 - 🖱️ **体感鼠标** — 利用内置加速度计,倾斜设备即可移动光标(也可退回方向键光标)
 - 📶 **3 个蓝牙槽位** — 最多与 3 台设备保持配对,随时切换
 - ⚙️ **设备端设置菜单** — 设置保存在 TF 卡上
+- **红外遥控** — 内置 10 组预设，支持从 TF 卡浏览和发送 `.ir` 遥控码
 - 支持 Windows / macOS / Linux / Android / iPadOS / iOS
 
 ![work1](images/1.jpeg)
@@ -94,6 +95,7 @@
 | **语言** | 按 Enter 循环切换界面语言，自动保存。键盘仍使用美式布局。 |
 | **蓝牙槽位** | 按 Enter 循环切换 1 → 2 → 3 → 1，每个槽位有独立的蓝牙身份。USB 模式下可预选下次使用蓝牙时的槽位。 |
 | **清除配对** (BLE) | 清除**全部 3 个槽位**的配对信息 — 记得同时在主机上删除该设备 |
+| **红外遥控** | [使用内置发射器控制家电](#红外遥控) |
 | **灵敏度** | 倾斜光标速度,1–5 |
 | **离合模式** | 默认 / 按住移动 / 按住冻结 / 始终开启 |
 | **光标控制** | 倾斜 / 方向键 |
@@ -107,11 +109,46 @@
 
 默认值为 `language=en`，还可将 `en` 改为 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
 
+## 红外遥控
+
+长按 **BtnA** 约 0.7 秒，选择 **红外遥控**，将发射端对准家电。使用内置预设无需配对、连接主机或插卡。遥控期间暂停向主机发送键鼠输入。
+
+| 按键 | 遥控页 | TF 卡浏览页 |
+| --- | --- | --- |
+| `,` / `/` | 切换内置预设，或从文件回到内置预设 | 上一页 / 下一页 |
+| `;` / `.` | 上下选择命令 | 上下选择文件或目录 |
+| **Enter** | 发射一次所选命令 | 打开选项，不发射 |
+| **1–9** | 直接发射对应编号的命令 | — |
+| **Tab** | 浏览 `/infrared/` | 回到内置预设 |
+| **Backspace** | 返回菜单或文件列表 | 返回上一级 |
+
+内置三星、LG、索尼、松下和 TCL 电视，以及美的 MP12SVKBA3RCM 空调、霍尼韦尔 C152 风扇、爱普生 EB 投影仪、雅马哈 HTR-3063 功放和 RGB 灯预设。同品牌不同型号可能使用不同码组。“已发射”仅表示本机完成发送。内置硬件没有红外接收和学习功能。
+
+**扩展码库**可直接使用 [Bruce 的 infrared 目录](https://github.com/BruceDevices/firmware/tree/main/sd_files/infrared)，也可以从 [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) 按型号选取文件。例如，将小米电视文件放在 TF 卡的 `/infrared/TVs/Xiaomi/Xiaomi_TV.ir`，插卡开机后在遥控页按 **Tab**，逐层打开该文件。有些空调按键会同时设置模式、温度和风速，请核对命令名称再发送。
+
+支持 Flipper 和 Bruce 的 v1 文件，单文件最多 24 KiB、64 个可用按键。超限的文件可按完整按键分拆，每份保留文件头。详见[支持协议与容量限制](infrared.md)。
+
+**按 B 浏览内置码库**，直接输入字母或数字筛选当前目录。Backspace 删除一个筛选字符，反引号返回上一级。打开内置文件后按 **F** 收藏，在十组预设页按 **F** 调出。机内保留一份收藏，重新收藏会覆盖上一份。打开文件不会发射。
+
+**精选版 curated** 内置 2,013 份源遥控器文件，保留默认双槽分区。**标准版 standard** 内置全部 8,859 份可读源文件，包含批量转换库，独立烧录时使用单个 7 MiB 应用分区。两版都能免卡使用。切换布局前请备份数据。M5Launcher 仅使用对应的 `-app.bin`，安装前确认连续可用空间。完整镜像会覆盖启动器和分区表。
+
+## 主机听写
+
+在设置菜单的 **Fn+V 主机听写** 上按 Enter 切换，默认关闭。先在主机上启用听写，再按主机选择对应选项。
+
+| 选项 | 发给主机的快捷键 | 主机设置 |
+| --- | --- | --- |
+| Windows | Win+H | [语音输入](https://support.microsoft.com/en-us/windows/hardware/input-devices/open-the-dictation-toolbar)，光标放进文本框 |
+| Mac/Custom | Ctrl+Shift+D | 在 [macOS 键盘设置](https://support.apple.com/en-euro/guide/mac-help/mh40584/27/mac/27) 或其他主机的听写工具中手动绑定该组合 |
+| ChromeOS | Launcher+D | 启用[无障碍听写](https://support.google.com/chromebook/answer/12001244) |
+
+退出菜单，在键盘或键鼠组合模式下按一次 **Fn+V**，对着**主机麦克风**说话。Cardputer 只通过 USB 或蓝牙发送快捷键，不采集和传输音频。录音、权限、识别及网络使用由主机控制。换主机时请核对设置，快捷键不会自动随蓝牙槽位切换。
+
 ## 烧录
 
 ### 预编译镜像
 
-推送 `vX.Y.Z` 格式的标签后，工作流会运行本机测试，构建成功后将两个镜像发布到 [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases)。本地构建的版本显示为 `dev`。如需自行打包，请激活 Python 3.13 虚拟环境，并准备 GNU Make 和 C++17 编译器。
+推送 `vX.Y.Z` 格式的标签后，工作流会运行本机测试，构建成功后将四个镜像发布到 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。本地构建的版本显示为 `dev`。如需自行打包，请激活 Python 3.13 虚拟环境，并准备 GNU Make 和 C++17 编译器。
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -119,21 +156,24 @@ make test
 make release
 ```
 
-会在 `release/` 目录生成两个发布镜像:
+会在 `release/` 目录生成四个发布镜像:
 
 | 文件 | 烧录方式 |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-full.bin` | 用 esptool / M5Burner 写入偏移 **0x0** |
-| `Cardputer-Keyboard-Mouse-app.bin` | 拷贝到 TF 卡,通过 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安装 |
+| `Cardputer-Keyboard-Mouse-curated-full.bin` | 用 esptool / M5Burner 写入偏移 **0x0** |
+| `Cardputer-Keyboard-Mouse-standard-full.bin` | 用 esptool / M5Burner 写入偏移 **0x0** |
+| `Cardputer-Keyboard-Mouse-curated-app.bin` | 拷贝到 TF 卡,通过 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安装 |
+| `Cardputer-Keyboard-Mouse-standard-app.bin` | 拷贝到 TF 卡,通过 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安装 |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
 ```
 
 ### 从源码编译(PlatformIO)
 
 ```bash
 pio run -e cardputer-adv            # 编译
+pio run -e cardputer-adv-standard   # Standard
 pio run -e cardputer-adv -t upload  # 通过 USB 烧录
 pio test -e native                  # 单元测试(无需硬件)
 ```

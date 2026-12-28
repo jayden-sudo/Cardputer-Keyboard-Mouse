@@ -11,6 +11,7 @@
 #include "drivers/hid_ble.h"
 #include "drivers/hid_usb.h"
 #include "drivers/imu_cardputer.h"
+#include "drivers/ir_cardputer.h"
 #include "drivers/keys_cardputer.h"
 #include "drivers/settings_store.h"
 #include "ui/menu.h"
@@ -78,6 +79,13 @@ public:
         scheduleSave();
     }
     void onRecalibrate() override { mouseEngine.requestRecalibration(); }
+    void listIr(const char* path, int offset, ir::Page& page, const char* filter) override {
+        IrCardputer::list(path, offset, page, filter);
+    }
+    void loadIr(const char* path, ir::Remote& remote) override { IrCardputer::load(path, remote); }
+    bool saveFavorite(const char* path) override { return store.saveFavorite(path); }
+    bool readFavorite(char* path, size_t size) override { return store.readFavorite(path, size); }
+    void sendIr(const ir::Signal& signal) override { IrCardputer::send(signal); }
     const char* backendName() const override { return store.backendName(); }
 };
 

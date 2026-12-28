@@ -21,6 +21,7 @@ void test_roundtrip() {
     s.bleSlot = 2;
     s.brightness = 40;
     s.orientation = 2;
+    s.dictation = 2;
     strcpy(s.bleName, "MyDeck");
 
     char buf[256];
@@ -39,7 +40,33 @@ void test_roundtrip() {
     TEST_ASSERT_EQUAL_UINT8(2, r.bleSlot);
     TEST_ASSERT_EQUAL_UINT8(40, r.brightness);
     TEST_ASSERT_EQUAL_UINT8(2, r.orientation);
+    TEST_ASSERT_EQUAL_UINT8(2, r.dictation);
     TEST_ASSERT_EQUAL_STRING("MyDeck", r.bleName);
+}
+
+void test_dictation_legacy_range_and_capacity() {
+    Settings s;
+    TEST_ASSERT_EQUAL_UINT8(0, s.dictation);
+    TEST_ASSERT_TRUE(s.fromText("dictation=1\r\n"));
+    TEST_ASSERT_EQUAL_UINT8(1, s.dictation);
+    TEST_ASSERT_TRUE(s.fromText("version=1\ntransport=1\n"));
+    TEST_ASSERT_EQUAL_UINT8(0, s.dictation);
+    for (const char* line : {"dictation=-1", "dictation=4", "dictation=x", "dictation="}) {
+        TEST_ASSERT_FALSE(s.fromText(line));
+        TEST_ASSERT_EQUAL_UINT8(0, s.dictation);
+    }
+    TEST_ASSERT_TRUE(s.fromText("dictation=0"));
+    TEST_ASSERT_TRUE(s.fromText("dictation=3"));
+    s.version = 255;
+    s.brightness = 100;
+    s.language = Language::Simplified;
+    memset(s.bleName, 'x', sizeof(s.bleName) - 1);
+    char buf[256];
+    TEST_ASSERT_TRUE(s.toText(buf, sizeof(buf)) > 0);
+    Settings restored;
+    TEST_ASSERT_TRUE(restored.fromText(buf));
+    TEST_ASSERT_EQUAL_UINT8(3, restored.dictation);
+    TEST_ASSERT_EQUAL_STRING(s.bleName, restored.bleName);
 }
 
 void test_language_and_legacy_settings() {
@@ -149,6 +176,7 @@ void test_name_too_long_rejected() {
 int main(int, char**) {
     UNITY_BEGIN();
     RUN_TEST(test_roundtrip);
+    RUN_TEST(test_dictation_legacy_range_and_capacity);
     RUN_TEST(test_brightness_range);
     RUN_TEST(test_language_and_legacy_settings);
     RUN_TEST(test_tiny_buffer_returns_zero);

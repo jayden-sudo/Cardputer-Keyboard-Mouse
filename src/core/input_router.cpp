@@ -46,6 +46,12 @@ void InputRouter::onKeyEvent(uint8_t keyId, bool down) {
 void InputRouter::press(uint8_t keyId) {
     if (latch_[keyId].kind != Idle) return;  // duplicate press: ignore
 
+    // A second key in the same scan (or during a failed send) cancels the tap.
+    if (dictationTap_ == DictationTap::Pending ||
+        (dictationTap_ == DictationTap::Pressed && stickyKb_)) {
+        dictationTap_ = DictationTap::Idle;
+    }
+
     const KeyAction a = lookup(keyId, fn_);
 
     // Fn key and the Fn+Space mode switch work in every mode.
@@ -59,6 +65,18 @@ void InputRouter::press(uint8_t keyId) {
     if (keyId == keyid::Space && fn_) {
         latchSimple(keyId, Swallowed);
         if (!suspended_) cycleMode();
+        return;
+    }
+    if (keyId == keyid::KeyV && fn_ && mode_ != InputMode::Mouse &&
+        !suspended_ && settings_ && settings_->dictation >= 1 && settings_->dictation <= 3) {
+        latchSimple(keyId, Swallowed);
+        if (optDown_) optOther_ = true;  // suppress Combo's solo GUI tap
+        if (guiTapPhase_ || stickyKb_ || lastSentKb_ != KeyboardReport{}) return;
+        for (uint8_t i = 0; i < keyid::Count; ++i) {
+            if (i != keyid::Fn && i != keyId && latch_[i].kind != Idle) return;
+        }
+        dictationTap_ = DictationTap::Pending;
+        if (mode_ == InputMode::Combo) latchTyping(keyId);
         return;
     }
 
@@ -271,6 +289,7 @@ void InputRouter::resetTransientState() {
     clutchCount_ = 0;
     optDown_ = false;
     guiTapPhase_ = 0;
+    dictationTap_ = DictationTap::Idle;
     btnAClickPhase_ = 0;
     wheelActive_ = false;
     wheelAccum_ = 0;
@@ -299,6 +318,7 @@ void InputRouter::setSuspended(bool s) {
     if (s) {
         flushPending_ = true;   // one all-released report pair (D11)
         guiTapPhase_ = 0;
+        dictationTap_ = DictationTap::Idle;
         btnAClickPhase_ = 0;
         wheelAccum_ = 0;
     } else {
@@ -334,6 +354,40 @@ KeyboardReport InputRouter::buildKb() const {
         if (k != 0) r.keys[n++] = k;  // compact: hosts cope either way, tidy anyway
     }
     return r;
+}
+
+bool InputRouter::collectDictation(KeyboardReport& kb) {
+    // keepKbDirty() flags the last report as unsent. Retry a press only while
+    // Fn+V is still held, so reconnecting cannot replay an abandoned shortcut.
+    switch (dictationTap_) {
+        case DictationTap::Pending:
+            switch (settings_->dictation) {
+                case 1: kb = {mod::LGui, {0x0B}}; break;                // Win+H
+                case 2: kb = {mod::LCtrl | mod::LShift, {0x07}}; break; // Ctrl+Shift+D
+                case 3: kb = {mod::LGui, {0x07}}; break;                // Launcher+D
+                default: dictationTap_ = DictationTap::Idle; return false;
+            }
+            dictationTap_ = DictationTap::Pressed;
+            return true;
+        case DictationTap::Pressed:
+            if (stickyKb_ && fn_ && latch_[keyid::KeyV].kind != Idle) {
+                kb = lastSentKb_;
+                return true;
+            }
+            // Send an explicit release before any newly pressed physical keys.
+            kb = {};
+            dictationTap_ = DictationTap::Released;
+            return true;
+        case DictationTap::Released:
+            if (stickyKb_) {
+                kb = {};
+                return true;
+            }
+            dictationTap_ = DictationTap::Idle;
+            return false;
+        default:
+            return false;
+    }
 }
 
 uint8_t InputRouter::heldButtons() const {
@@ -398,10 +452,11 @@ InputRouter::Output InputRouter::collect(uint32_t nowMs) {
     if (suspended_) {
         if (engine_ != nullptr) engine_->setMoveEnabled(false);
         lastMoveEnabled_ = false;
-        if (flushPending_) {
+        if (flushPending_ || stickyKb_) {
+            out.msDirty = flushPending_;
             flushPending_ = false;
+            stickyKb_ = false;
             out.kbDirty = true;      // all keys up
-            out.msDirty = true;      // all buttons released
             lastSentKb_ = out.kb;
             lastButtons_ = 0;
         }
@@ -461,7 +516,9 @@ InputRouter::Output InputRouter::collect(uint32_t nowMs) {
 
     // ---- keyboard ----
     KeyboardReport kb = buildKb();
-    if (guiTapPhase_ == 2) {          // Opt solo tap: one GUI press...
+    if (collectDictation(kb)) {
+        forceKb_ = true;
+    } else if (guiTapPhase_ == 2) {   // Opt solo tap: one GUI press...
         kb.modifiers |= mod::LGui;
         guiTapPhase_ = 1;
         forceKb_ = true;

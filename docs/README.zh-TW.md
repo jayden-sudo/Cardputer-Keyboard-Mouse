@@ -102,6 +102,7 @@
 | **語言** | 按 Enter 循環切換介面語言，自動儲存。鍵盤仍使用美式配置。 |
 | **藍牙插槽** | 按 Enter 循環切換 1 → 2 → 3 → 1，每個插槽有獨立的藍牙身分。在 USB 模式下可預選下次使用藍牙時的插槽。 |
 | **清除配對** (BLE) | 清除**全部 3 個插槽**的配對 — 記得也要在主機端移除本裝置 |
+| **紅外線遙控** | 使用內建發射器控制家電，按 Tab 瀏覽 TF 卡上的 `/infrared/` |
 | **靈敏度** | 傾斜游標速度,1–5 |
 | **離合模式** | 預設 / 按住才移動 / 按住即凍結 / 常開 |
 | **游標控制** | 傾斜 / 方向鍵 |
@@ -116,11 +117,19 @@
 
 預設值為 `language=en`，也可將 `en` 改為 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
 
+## 紅外線遙控
+
+長按 **BtnA**，選擇 **紅外線遙控**。用 `,` / `/` 切換預設，`;` / `.` 選擇指令，對準接收器後按 **Enter** 發射，按 **Backspace** 返回。可直接用 **1–9** 發射對應指令。內建十組預設，實際相容性依型號而異。無須連接主機，僅支援發射。按 **Tab** 可開啟 TF 卡上的 [`.ir` 碼庫](../README.md#infrared-remote)。
+
+按 **B** 瀏覽內建碼庫，輸入英數字篩選目前資料夾。開啟內建檔案按 **F** 收藏，在預設頁按 **F** 叫出。精選版 curated 含 2,013 份來源檔，標準版 standard 含 8,859 份。用 M5Launcher 請確認空間並選 `-app.bin`。標準版完整映像會改用單一應用程式分割區，請先備份。
+
+**Fn+V 主機聽寫** 預設關閉。設定選單可選 Windows (Win+H)、Mac/Custom (Ctrl+Shift+D，須手動綁定) 或 ChromeOS (Launcher+D)。在鍵盤或組合模式下按 **Fn+V**。主機負責收音與辨識。
+
 ## 燒錄
 
 ### 預先建置的映像
 
-推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將兩個映像檔發佈至 [Releases](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse/releases)。本機建置的版本顯示為 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
+推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將四個映像檔發佈至 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。本機建置的版本顯示為 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -128,21 +137,24 @@ make test
 make release
 ```
 
-會在 `release/` 產生兩個發佈映像:
+會在 `release/` 產生四個發佈映像:
 
 | 檔案 | 燒錄方式 |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
-| `Cardputer-Keyboard-Mouse-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
+| `Cardputer-Keyboard-Mouse-curated-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
+| `Cardputer-Keyboard-Mouse-standard-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
+| `Cardputer-Keyboard-Mouse-curated-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
+| `Cardputer-Keyboard-Mouse-standard-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
 ```
 
 ### 從原始碼建置(PlatformIO)
 
 ```bash
 pio run -e cardputer-adv            # build
+pio run -e cardputer-adv-standard   # Standard
 pio run -e cardputer-adv -t upload  # flash over USB
 pio test -e native                  # unit tests (no hardware needed)
 ```

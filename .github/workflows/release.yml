@@ -28,15 +28,20 @@ jobs:
       - run: make release
       - name: Check firmware images
         run: |
-          test -s release/Cardputer-Keyboard-Mouse-full.bin
-          test -s release/Cardputer-Keyboard-Mouse-app.bin
-          esptool --chip esp32s3 image-info release/Cardputer-Keyboard-Mouse-app.bin
+          for edition in curated standard; do
+            prefix="release/Cardputer-Keyboard-Mouse-$edition"
+            test -s "$prefix-full.bin"
+            test -s "$prefix-app.bin"
+            esptool --chip esp32s3 image-info "$prefix-app.bin"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firmware
           path: |
-            release/Cardputer-Keyboard-Mouse-full.bin
-            release/Cardputer-Keyboard-Mouse-app.bin
+            release/Cardputer-Keyboard-Mouse-curated-full.bin
+            release/Cardputer-Keyboard-Mouse-curated-app.bin
+            release/Cardputer-Keyboard-Mouse-standard-full.bin
+            release/Cardputer-Keyboard-Mouse-standard-app.bin
           if-no-files-found: error
 
   publish:
@@ -56,5 +61,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            release/Cardputer-Keyboard-Mouse-full.bin \
-            release/Cardputer-Keyboard-Mouse-app.bin
+            release/Cardputer-Keyboard-Mouse-{curated,standard}-{full,app}.bin
