@@ -20,6 +20,7 @@ void test_roundtrip() {
     s.cursorSource = 1;
     s.bleSlot = 2;
     s.brightness = 40;
+    s.orientation = 2;
     strcpy(s.bleName, "MyDeck");
 
     char buf[256];
@@ -37,6 +38,7 @@ void test_roundtrip() {
     TEST_ASSERT_EQUAL_UINT8(1, r.cursorSource);
     TEST_ASSERT_EQUAL_UINT8(2, r.bleSlot);
     TEST_ASSERT_EQUAL_UINT8(40, r.brightness);
+    TEST_ASSERT_EQUAL_UINT8(2, r.orientation);
     TEST_ASSERT_EQUAL_STRING("MyDeck", r.bleName);
 }
 
@@ -53,6 +55,7 @@ void test_language_and_legacy_settings() {
         TEST_ASSERT_EQUAL_STRING(code, languageCode(restored.language));
     }
     TEST_ASSERT_TRUE(s.fromText("transport=1\n"));
+    TEST_ASSERT_EQUAL_UINT8(0, s.orientation);
     TEST_ASSERT_EQUAL_STRING("en", languageCode(s.language));
     TEST_ASSERT_TRUE(s.fromText("language=unknown\ntransport=1\n"));
     TEST_ASSERT_EQUAL_STRING("en", languageCode(s.language));
@@ -107,12 +110,14 @@ void test_bad_values_fall_back_to_defaults() {
         "sens_level=0\n"       // out of range (1..5)
         "clutch_mode=2\n"      // valid
         "ble_slot=-1\n"        // out of range
+        "orientation=3\n"
         "ble_name=\n"));       // empty -> keep default
     TEST_ASSERT_EQUAL_UINT8(0, s.transport);
     TEST_ASSERT_EQUAL_UINT8(2, s.inputMode);
     TEST_ASSERT_EQUAL_UINT8(3, s.sensLevel);
     TEST_ASSERT_EQUAL_UINT8(2, s.clutchMode);
     TEST_ASSERT_EQUAL_UINT8(0, s.bleSlot);
+    TEST_ASSERT_EQUAL_UINT8(0, s.orientation);
     TEST_ASSERT_EQUAL_STRING("Cardputer-Keyboard-Mouse", s.bleName);
 }
 

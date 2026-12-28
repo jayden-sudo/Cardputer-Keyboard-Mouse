@@ -26,10 +26,16 @@ constexpr Text items[] = {
     {"Cursor source", "光标控制", "游標控制", "Source du curseur", "Sorgente cursore", "Fonte do cursor"},
     {"Recalibrate tilt", "重新校准", "重新校正", "Recalibrer", "Ricalibra", "Recalibrar"},
     {"Brightness", "亮度", "亮度", "Luminosité", "Luminosità", "Brilho"},
+    {"Orientation", "屏幕朝向", "螢幕方向", "Orientation", "Orientamento", "Orientação"},
     {"Device name", "设备名称", "裝置名稱", "Nom de l'appareil", "Nome dispositivo", "Nome do aparelho"},
     {"About", "关于", "關於", "À propos", "Informazioni", "Sobre"},
 };
 constexpr Text languageName{"English", "简体中文", "繁體中文", "Français", "Italiano", "Português"};
+constexpr Text orientations[] = {
+    {"Auto", "自动", "自動", "Auto", "Auto", "Auto"},
+    {"Normal", "正向", "正向", "Normal", "Normale", "Normal"},
+    {"Flipped", "倒置", "倒置", "Inversé", "Capovolto", "Invertido"},
+};
 constexpr Text clutch[] = {
     {"Default", "默认", "預設", "Par défaut", "Predefinito", "Padrão"},
     {"Hold to move", "按住移动", "按住移動", "Tenir: bouger", "Tieni: muovi", "Segure: mover"},

@@ -102,13 +102,14 @@ enquanto aberto). Navegue com `;` para cima, `.` para baixo, **Enter** seleciona
 | :-- | :-- |
 | **Conexão** | BLE / USB (salva e reinicia) |
 | **Idioma** | Enter alterna o idioma e salva a escolha. O teclado mantém o layout americano. |
-| **Perfil BLE** | 1 / 2 / 3 — cada slot tem sua própria identidade Bluetooth |
+| **Perfil BLE** | Pressione Enter para alternar entre os perfis 1 → 2 → 3 → 1. Cada um tem sua própria identidade Bluetooth. Em USB, a seleção vale para a próxima sessão BLE. |
 | **Apagar pares** (BLE) | remove os vínculos dos **3 slots** — remova também o dispositivo nos hosts |
 | **Sensibilidade** | velocidade do cursor por inclinação, 1–5 |
 | **Embreagem** | padrão / segurar-para-mover / segurar-para-congelar / sempre ativo |
 | **Fonte do cursor** | inclinação / teclas de seta |
 | **Recalibrar** | mantenha imóvel sua pose neutra preferida por ~1 s |
 | **Brilho** | brilho da tela, 20-100% em passos de 20% (padrão 80%) |
+| **Orientação** | Em Auto (padrão), vire o aparelho de cabeça para baixo e segure por 0,4 s para girar a tela em 180°. Na horizontal ou de lado, a tela mantém a orientação. Normal e Invertido fixam a orientação. |
 | **Nome do aparelho** | alterna entre nomes predefinidos (texto livre: edite o arquivo de configurações) |
 | **Sobre** | versão + backend de configurações |
 

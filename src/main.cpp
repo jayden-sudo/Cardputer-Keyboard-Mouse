@@ -14,6 +14,7 @@
 #include "drivers/keys_cardputer.h"
 #include "drivers/settings_store.h"
 #include "ui/menu.h"
+#include "ui/screen_orientation.h"
 #include "ui/status_bar.h"
 
 namespace {
@@ -26,6 +27,7 @@ MouseEngine     mouseEngine;
 KeyStateTracker tracker;
 InputRouter     router;
 DisplayM5       display;
+ScreenOrientation orientation;
 StatusBar       statusBar;
 UsbHidTransport usbTransport;
 BleHidTransport bleTransport;
@@ -119,6 +121,10 @@ void noteActivity(uint32_t now) {
 bool menuWasOpen = false;
 
 void uiTick() {
+    if (display.setFlipped(orientation.flipped(settings.orientation))) {
+        menu.invalidate();
+        statusBar.invalidate();
+    }
     if (menu.isOpen()) {
         menuWasOpen = true;
         menu.draw(display);
@@ -237,6 +243,7 @@ void loop() {
             lastImuUs = nowUs;
             if (dtUs == 0 || dtUs > 50000) dtUs = 5000;  // first sample / hiccup guard
             mouseEngine.feedAccel(a, dtUs);
+            orientation.feed(a, now);
         }
     }
 
@@ -262,7 +269,10 @@ void loop() {
         display.sleepPanel();
     }
 
-    if (!screenOff && elapsed(now, tUi, 100)) uiTick();
+    if (elapsed(now, tUi, 100)) {
+        if (settings.transport == 0) bleTransport.poll();
+        if (!screenOff) uiTick();
+    }
 
     if (elapsed(now, tBat, 5000)) {
         batteryPct = M5Cardputer.Power.getBatteryLevel();

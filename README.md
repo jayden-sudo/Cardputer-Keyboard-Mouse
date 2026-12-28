@@ -101,13 +101,14 @@ Navigate with `;` up, `.` down, **Enter** select, `` ` `` / **Backspace** back.
 | :-- | :-- |
 | **Transport** | BLE / USB (saves and reboots) |
 | **Language** | Press Enter to cycle the display language. The choice is saved automatically. The keyboard keeps its US layout. |
-| **BLE host slot** | 1 / 2 / 3 — each slot is its own Bluetooth identity |
+| **BLE host slot** | Press Enter to cycle 1 → 2 → 3 → 1. Each slot has its own Bluetooth identity. In USB mode this selects the slot for the next BLE session. |
 | **Clear pairing** (BLE) | removes the bonds of **all 3 slots** — also remove the device on the hosts |
 | **Sensitivity** | tilt cursor speed, 1–5 |
 | **Clutch mode** | default / hold-to-move / hold-to-freeze / always-on |
 | **Cursor source** | tilt / arrow keys |
 | **Recalibrate tilt** | hold your preferred neutral pose still for ~1 s |
 | **Brightness** | screen backlight, 20-100% in 20% steps (default 80%) |
+| **Orientation** | Auto (default) flips the display 180° after a steady tilt for 0.4 s. Flat or sideways, it keeps the last orientation. Normal and Flipped lock the display. |
 | **Device name** | cycles presets (free text: edit the settings file) |
 | **About** | version + settings backend |
 

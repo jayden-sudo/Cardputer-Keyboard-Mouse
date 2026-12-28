@@ -42,9 +42,10 @@ void Menu::close() {
 
 void Menu::handleKey(uint8_t keyId) {
     if (!open_) return;
-    dirty_ = true;
-
     const bool back = (keyId == keyid::Backtick || keyId == keyid::Backspace);
+    if (view_ == View::List && !back && keyId != keyid::Semicolon &&
+        keyId != keyid::Dot && keyId != keyid::Enter) return;
+    dirty_ = true;
 
     switch (view_) {
         case View::ConfirmTransport:
@@ -79,8 +80,6 @@ void Menu::handleKey(uint8_t keyId) {
         activate();
     } else if (back) {
         close();
-    } else {
-        dirty_ = false;  // ignored key
     }
 }
 
@@ -125,6 +124,10 @@ void Menu::activate() {
                 : static_cast<uint8_t>(settings_.brightness / 20 * 20 + 20);
             host_.onSettingsChanged();
             break;
+        case ItOrientation:
+            settings_.orientation = (settings_.orientation + 1) % 3;
+            host_.onSettingsChanged();
+            break;
         case ItName: {
             // Cycle presets: find the current one (default to the first).
             uint8_t next = 0;
@@ -155,6 +158,7 @@ void Menu::formatValue(uint8_t item, char* buf, unsigned cap) const {
         case ItClutch:    snprintf(buf, cap, "%s", ui::clutch[settings_.clutchMode <= 3 ? settings_.clutchMode : 0](settings_.language)); break;
         case ItCursor:    snprintf(buf, cap, "%s", settings_.cursorSource == 0 ? "IMU" : ui::arrows(settings_.language)); break;
         case ItBright:    snprintf(buf, cap, "%u%%", settings_.brightness); break;
+        case ItOrientation: snprintf(buf, cap, "%s", ui::orientations[settings_.orientation](settings_.language)); break;
         case ItName:      snprintf(buf, cap, "%.14s", settings_.bleName); break;
         default:          buf[0] = '\0'; break;
     }

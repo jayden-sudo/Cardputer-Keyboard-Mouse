@@ -101,13 +101,14 @@ Naviga con `;` su, `.` giù, **Invio** per selezionare, `` ` `` / **Backspace** 
 | :-- | :-- |
 | **Connessione** | BLE / USB (salva e riavvia) |
 | **Lingua** | Invio cambia la lingua e salva la scelta. La tastiera mantiene il layout US. |
-| **Profilo BLE** | 1 / 2 / 3 — ogni slot è un'identità Bluetooth a sé |
+| **Profilo BLE** | Premi Invio per passare da un profilo all’altro (1 → 2 → 3 → 1). Ogni profilo ha una propria identità Bluetooth. In USB scegli il profilo per la prossima sessione BLE. |
 | **Elimina legami** (BLE) | rimuove i bond di **tutti e 3 gli slot** — rimuovi il dispositivo anche sugli host |
 | **Sensibilità** | velocità del cursore a inclinazione, 1–5 |
 | **Frizione** | default / hold-to-move / hold-to-freeze / always-on |
 | **Sorgente cursore** | inclinazione / tasti freccia |
 | **Ricalibra** | mantieni ferma la posa neutra preferita per ~1 s |
 | **Luminosità** | retroilluminazione dello schermo, 20-100% a passi del 20% (predefinito 80%) |
+| **Orientamento** | In modalità Auto (predefinita), capovolgi il dispositivo e tienilo fermo per 0,4 s per ruotare lo schermo di 180°. In piano o di lato mantiene l’orientamento. Normale e Capovolto lo bloccano. |
 | **Nome dispositivo** | cicla tra i preset (testo libero: modifica il file delle impostazioni) |
 | **Informazioni** | versione + backend delle impostazioni |
 

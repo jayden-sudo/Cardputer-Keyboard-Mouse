@@ -103,13 +103,14 @@ que le menu est ouvert). Naviguez avec `;` haut, `.` bas, **Entrée** pour valid
 | :-- | :-- |
 | **Connexion** | BLE / USB (enregistre et redémarre) |
 | **Langue** | Entrée change la langue et enregistre le choix. Le clavier conserve la disposition US. |
-| **Profil BLE** | 1 / 2 / 3 — chaque emplacement a sa propre identité Bluetooth |
+| **Profil BLE** | Entrée fait défiler les profils 1 → 2 → 3 → 1. Chacun a sa propre identité Bluetooth. En USB, ce choix s’applique à la prochaine session BLE. |
 | **Effacer les liens** (BLE) | supprime les appairages des **3 emplacements** — supprimez aussi l'appareil côté hôtes |
 | **Sensibilité** | vitesse du curseur par inclinaison, 1–5 |
 | **Embrayage** | défaut / maintenir pour bouger / maintenir pour figer / toujours actif |
 | **Source du curseur** | inclinaison / touches fléchées |
 | **Recalibrer** | maintenez immobile votre position neutre préférée pendant ~1 s |
 | **Luminosité** | luminosité de l'écran, 20-100 % par pas de 20 % (80 % par défaut) |
+| **Orientation** | En mode Auto (par défaut), retournez l’appareil et maintenez-le ainsi 0,4 s pour pivoter l’affichage de 180°. À plat ou sur le côté, il reste inchangé. Normal et Inversé verrouillent l’orientation. |
 | **Nom de l'appareil** | fait défiler des préréglages (texte libre : éditez le fichier de réglages) |
 | **À propos** | version + backend de réglages |
 

@@ -28,11 +28,12 @@ public:
 
     void handleKey(uint8_t keyId);  // key-down events only
     void draw(IDisplay& d);         // redraws only when dirty
+    void invalidate() { dirty_ = true; }
 
 private:
     enum Item : uint8_t {
         ItTransport = 0, ItLanguage, ItSlot, ItClearBonds, ItSens, ItClutch,
-        ItCursor, ItRecal, ItBright, ItName, ItAbout, ItemCount
+        ItCursor, ItRecal, ItBright, ItOrientation, ItName, ItAbout, ItemCount
     };
     enum class View : uint8_t { List, ConfirmTransport, ConfirmClear, About };
 
