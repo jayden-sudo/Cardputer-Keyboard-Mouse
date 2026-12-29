@@ -38,6 +38,9 @@ constexpr Text disabled{"Off", "关闭", "關閉", "Non", "No", "Não"};
 constexpr Text irKeys{", / device  ; . key  Enter send  F *", ", / 设备  ; . 按键  Enter 发射  F 收藏", ", / 裝置  ; . 按鍵  Enter 發射  F 收藏", ", / appareil  ; . touche  Enter  F *", ", / device  ; . tasto  Enter  F *", ", / aparelho  ; . tecla  Enter  F *"};
 constexpr Text irSearch{"Type to filter", "键入筛选", "輸入篩選", "Filtrer", "Filtra", "Filtrar"};
 constexpr Text irLibrary{"Library", "内置", "內建", "Base", "Archivio", "Acervo"};
+constexpr Text irDevices{"IR devices", "红外设备", "紅外線裝置", "Appareils IR", "Dispositivi IR", "Aparelhos IR"};
+constexpr Text irBrowse{"Browse library", "浏览内置码库", "瀏覽內建碼庫", "Parcourir la base", "Sfoglia archivio", "Abrir acervo"};
+constexpr Text irChoose{", / page  ; . select  Enter  F *", ", / 翻页  ; . 选择  Enter 打开  F 收藏", ", / 換頁  ; . 選擇  Enter 開啟  F 收藏", ", / page  ; . choisir  Enter  F *", ", / pagina  ; . scegli  Enter  F *", ", / página  ; . seleção  Enter  F *"};
 constexpr Text irNoFavorite{"No favorite", "暂无收藏", "尚無收藏", "Aucun favori", "Nessun preferito", "Sem favorito"};
 constexpr Text irSaved{"Saved", "已收藏", "已收藏", "Enregistré", "Salvato", "Salvo"};
 constexpr Text irSaveError{"Save failed", "收藏失败", "儲存失敗", "Échec", "Errore", "Falha"};
@@ -46,11 +49,22 @@ constexpr Text irEmpty{"No IR files", "未找到红外文件", "找不到紅外�
 constexpr Text irInvalid{"No supported keys", "无可用按键或文件过大", "無可用按鍵或檔案過大", "Aucune touche compatible", "Nessun tasto compatibile", "Nenhuma tecla compatível"};
 constexpr Text irSent{"Sent", "已发射", "已發射", "Envoyé", "Inviato", "Enviado"};
 constexpr Text languageName{"English", "简体中文", "繁體中文", "Français", "Italiano", "Português"};
+constexpr Text automatic{"Auto", "自动", "自動", "Auto", "Auto", "Auto"};
 constexpr Text orientations[] = {
-    {"Auto", "自动", "自動", "Auto", "Auto", "Auto"},
+    automatic,
     {"Normal", "正向", "正向", "Normal", "Normale", "Normal"},
     {"Flipped", "倒置", "倒置", "Inversé", "Capovolto", "Invertido"},
 };
+inline const char* voiceName(uint8_t profile, Language lang) {
+    switch (profile) {
+        case voice::Windows: return "Windows";
+        case voice::Mac: return "Mac/Custom";
+        case voice::ChromeOS: return "ChromeOS";
+        case voice::Android: return "Android";
+        case voice::Auto: return automatic(lang);
+        default: return disabled(lang);
+    }
+}
 constexpr Text clutch[] = {
     {"Default", "默认", "預設", "Par défaut", "Predefinito", "Padrão"},
     {"Hold to move", "按住移动", "按住移動", "Tenir: bouger", "Tieni: muovi", "Segure: mover"},

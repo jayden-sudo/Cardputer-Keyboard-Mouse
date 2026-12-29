@@ -123,11 +123,13 @@ Valore predefinito `language=en`. Altri valori `zh-CN`, `zh-TW`, `fr`, `it`, `pt
 
 ## Telecomando IR
 
-Tieni premuto **BtnA** e scegli **Telecomando IR**. Seleziona uno dei dieci profili con `,` e `/`, poi un comando con `;` e `.`. Punta verso il ricevitore e premi **Invio** per trasmettere o **1–9** per inviare direttamente il comando numerato. **Backspace** torna indietro. **Tab** apre i [file `.ir`](../README.md#infrared-remote) sulla scheda TF. La compatibilità varia in base al modello. Il trasmettitore funziona senza computer e non può apprendere codici.
+Tieni premuto **BtnA** e scegli **Telecomando IR**. L’elenco indica il totale dei file integrati. Con `;` e `.` scegli la libreria, la scheda TF o uno dei dieci profili. Usa `,` e `/` per cambiare pagina e **Invio** per aprire. Seleziona il comando con `;` e `.`. Punta verso il ricevitore e premi **Invio** per trasmettere o **1–9** per inviare direttamente il comando numerato. **Backspace** torna indietro. **Tab** apre i [file `.ir`](../README.md#infrared-remote) sulla scheda TF. La compatibilità varia in base al modello. Il trasmettitore funziona senza computer e non può apprendere codici.
 
 Premi **B** per la libreria integrata e digita per filtrare la cartella. **F** salva un file integrato come preferito e lo richiama dai profili. Curated include 2.013 file sorgente, Standard 8.859. Verifica lo spazio in M5Launcher e usa `-app.bin`. Fai un backup prima di installare l’immagine completa Standard con una sola partizione applicativa.
 
 **Dettatura Fn+V** è disattivata per impostazione predefinita. Scegli Windows (Win+H), Mac/Custom (Ctrl+Maiusc+D da configurare) o ChromeOS (Launcher+D). In modalità tastiera o combinata, **Fn+V** avvia la dettatura sul dispositivo collegato usando il suo microfono.
+
+In modalità **Auto**, il dispositivo prova a riconoscere Windows, Mac o Android via USB. Linux può apparire come Android. Controlla la parte inferiore dello schermo. Con `?` non viene inviata alcuna scorciatoia. **Fn+C** seleziona il sistema per la sessione USB o lo memorizza per il profilo Bluetooth corrente.
 
 Il profilo Android invia il tasto Dettatura (Android 16 e metodo di inserimento compatibile). Per usare il microfono del Cardputer, abilita **Microfono USB** e conferma il riavvio in modalità USB. Seleziona questo ingresso sul dispositivo, tieni premuto **Fn+V** e parla quando appare **MIC USB**. Rilascia per interrompere la registrazione. Puoi anche disabilitare la scorciatoia e avviare la dettatura manualmente. Il Bluetooth invia solo la scorciatoia.
 

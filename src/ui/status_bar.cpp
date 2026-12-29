@@ -68,8 +68,13 @@ void StatusBar::draw(IDisplay& d) {
     }
     d.drawText(8, 99, ui::controls(lang), kDim, 1);
     if (m.micActive) d.drawText(8, 118, "MIC  USB", kWarn, 1);
-    if (!m.usb && m.connState == 1) {
+    else if (!m.usb && m.connState == 1) {
         d.drawText(8, 118, ui::pair(lang), kDim, 1);
+    } else if (m.connState == 2 && m.mode != 1 && (m.voiceAuto || m.voiceProfile)) {
+        snprintf(buf, sizeof(buf), "Fn+V  %s%s%s", m.voiceDetected ? "Auto " : "",
+                 m.voiceProfile ? ui::voiceName(m.voiceProfile, lang) : "?",
+                 m.voiceAuto ? "   Fn+C OS" : "");
+        d.drawText(8, 118, buf, m.voiceProfile ? kAccent : kWarn, 1);
     }
     d.flush();
 }

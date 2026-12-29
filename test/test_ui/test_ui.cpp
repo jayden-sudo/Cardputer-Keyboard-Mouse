@@ -17,6 +17,7 @@ struct Host : MenuHost {
     int slot = -1;
     int switches = 0;
     int sends = 0;
+    size_t irFileCount() const override { return 2129; }
     std::string favorite;
     bool saveFavorite(const char* path) override { favorite = path; return true; }
     bool readFavorite(char* path, size_t cap) override {
@@ -30,7 +31,13 @@ struct Host : MenuHost {
         page = {};
         if (std::string(path) == "/IR" && std::string(filter) == "a") {
             page.count = 1;
+            page.total = 1;
             page.entries[0] = {"AC.ir", false};
+        } else if (std::string(path) == "/IR" && !*filter) {
+            page.total = 7;
+            page.more = offset == 0;
+            page.count = page.more ? 6 : 1;
+            page.entries[0] = page.more ? ir::Page::Entry{"ACs", true} : ir::Page::Entry{"TVs", true};
         } else if (std::string(path) == "/infrared") {
             page.more = offset == 0;
             page.count = page.more ? 6 : 1;
@@ -124,7 +131,18 @@ void test_remote_only_transmits_on_explicit_keypress() {
     for (int i = 0; i < 4; ++i) menu.handleKey(keyid::Dot);
     menu.handleKey(keyid::Enter);
     menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("浏览内置码库"));
+    TEST_ASSERT_TRUE(screen.contains("Curated  2129 .ir"));
     TEST_ASSERT_TRUE(screen.contains("Samsung TV"));
+    TEST_ASSERT_TRUE(screen.contains("LG TV"));
+    menu.handleKey(keyid::Slash);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("RGB LED"));
+    menu.handleKey(keyid::Comma);
+    menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Dot);
+    menu.handleKey(keyid::Enter);
+    menu.draw(screen);
     TEST_ASSERT_TRUE(screen.contains("电源"));
     menu.handleKey(keyid::Dot);
     menu.handleKey(keyid::Fn);
@@ -141,6 +159,7 @@ void test_remote_only_transmits_on_explicit_keypress() {
     TEST_ASSERT_EQUAL(8, host.last.command);
     menu.handleKey(keyid::Backspace);
     TEST_ASSERT_TRUE(menu.isOpen());
+    menu.handleKey(keyid::Backspace);
     menu.handleKey(keyid::Backspace);
     TEST_ASSERT_FALSE(menu.isOpen());
     TEST_ASSERT_EQUAL(0, host.saves);
@@ -187,14 +206,22 @@ void test_library_filter_and_favorite_do_not_transmit() {
     menu.open();
     for (int i = 0; i < 4; ++i) menu.handleKey(keyid::Dot);
     menu.handleKey(keyid::Enter);
-    menu.handleKey(49); // B
+    menu.handleKey(keyid::Enter); // first device row opens the library
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("1/7"));
+    menu.handleKey(keyid::Slash);
+    menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("7/7"));
+    TEST_ASSERT_TRUE(screen.contains("TVs"));
     menu.handleKey(30); // A
     menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("1/1"));
     TEST_ASSERT_TRUE(screen.contains("AC.ir"));
     menu.handleKey(keyid::Enter);
     menu.handleKey(33); // F
     TEST_ASSERT_EQUAL_STRING("/IR/AC.ir", host.favorite.c_str());
-    menu.handleKey(keyid::Comma);
+    menu.handleKey(keyid::Backspace);
+    menu.handleKey(keyid::Tab);
     menu.handleKey(33);
     menu.draw(screen);
     TEST_ASSERT_TRUE(screen.contains("Cooling"));
@@ -213,13 +240,39 @@ void test_dictation_setting_cycles_without_triggering_shortcut() {
     Menu menu(settings, host);
     menu.open();
     for (int i = 0; i < 5; ++i) menu.handleKey(keyid::Dot);
-    for (auto label : {"Windows", "Mac/Custom", "ChromeOS", "Android", "Off"}) {
+    for (auto label : {"Auto", "Windows", "Mac/Custom", "ChromeOS", "Android", "Off"}) {
         menu.handleKey(keyid::Enter);
         menu.draw(screen);
         TEST_ASSERT_TRUE(screen.contains(label));
     }
-    TEST_ASSERT_EQUAL(5, host.saves);
+    TEST_ASSERT_EQUAL(6, host.saves);
     TEST_ASSERT_EQUAL(0, settings.dictation);
+}
+
+void test_voice_status_updates_on_selection_and_mic_takes_priority() {
+    Screen screen;
+    StatusBar status;
+    StatusBar::Model model;
+    model.usb = model.voiceAuto = model.voiceDetected = true;
+    model.connState = 2;
+    status.setModel(model);
+    status.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("Auto ?"));
+    TEST_ASSERT_TRUE(screen.contains("Fn+C"));
+    model.voiceProfile = voice::Windows;
+    status.setModel(model);
+    status.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("Auto Windows"));
+    model.voiceDetected = false;
+    status.setModel(model);
+    status.draw(screen);
+    TEST_ASSERT_FALSE(screen.contains("Auto Windows"));
+    TEST_ASSERT_TRUE(screen.contains("Windows"));
+    model.micActive = true;
+    status.setModel(model);
+    status.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("MIC  USB"));
+    TEST_ASSERT_FALSE(screen.contains("Fn+C"));
 }
 
 void test_usb_mic_needs_confirmation_and_is_independent() {
@@ -334,6 +387,7 @@ int main(int, char**) {
     RUN_TEST(test_library_filter_and_favorite_do_not_transmit);
     RUN_TEST(test_usb_mic_needs_confirmation_and_is_independent);
     RUN_TEST(test_dictation_setting_cycles_without_triggering_shortcut);
+    RUN_TEST(test_voice_status_updates_on_selection_and_mic_takes_priority);
     RUN_TEST(test_landscape_rotation_needs_sustained_tilt);
     RUN_TEST(test_orientation_menu_keeps_selection_on_repaint);
     RUN_TEST(test_language_switch_refreshes_menu_and_status);

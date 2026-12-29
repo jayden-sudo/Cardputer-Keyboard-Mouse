@@ -68,8 +68,9 @@ void InputRouter::press(uint8_t keyId) {
         if (!suspended_) cycleMode();
         return;
     }
-    if (keyId == keyid::KeyV && fn_ && mode_ != InputMode::Mouse &&
-        !suspended_ && settings_ && settings_->dictation <= 4 &&
+    if (fn_ && mode_ != InputMode::Mouse && !suspended_ && settings_ &&
+        (keyId == keyid::KeyV || (keyId == keyid::KeyC && settings_->dictation == voice::Auto)) &&
+        settings_->dictation <= voice::Auto &&
         (settings_->dictation || (settings_->transport == 1 && settings_->usbMic))) {
         latchSimple(keyId, Swallowed);
         if (optDown_) optOther_ = true;  // suppress Combo's solo GUI tap
@@ -77,8 +78,13 @@ void InputRouter::press(uint8_t keyId) {
         for (uint8_t i = 0; i < keyid::Count; ++i) {
             if (i != keyid::Fn && i != keyId && latch_[i].kind != Idle) return;
         }
+        if (keyId == keyid::KeyC) {
+            cycleHost_ = true;
+            return;
+        }
         micHeld_ = settings_->transport == 1 && settings_->usbMic;
-        if (settings_->dictation) dictationTap_ = DictationTap::Pending;
+        tapProfile_ = dictationProfile();
+        if (tapProfile_ != voice::Off) dictationTap_ = DictationTap::Pending;
         if (mode_ == InputMode::Combo) latchTyping(keyId);
         return;
     }
@@ -365,15 +371,27 @@ KeyboardReport InputRouter::buildKb() const {
     return r;
 }
 
+void InputRouter::setAutoHost(uint8_t profile) {
+    if (profile == autoHost_) return;
+    autoHost_ = profile;
+    // Never retry a failed shortcut on a different host. Outstanding releases
+    // must still go out, including Consumer Control's separate zero report.
+    if (settings_ && settings_->dictation == voice::Auto &&
+        (dictationTap_ == DictationTap::Pending || dictationTap_ == DictationTap::RetryConsumer ||
+         (dictationTap_ == DictationTap::Pressed && stickyKb_))) {
+        dictationTap_ = DictationTap::Idle;
+    }
+}
+
 bool InputRouter::collectDictation(KeyboardReport& kb) {
     // keepKbDirty() flags the last report as unsent. Retry a press only while
     // Fn+V is still held, so reconnecting cannot replay an abandoned shortcut.
     switch (dictationTap_) {
         case DictationTap::Pending:
-            switch (settings_->dictation) {
-                case 1: kb = {mod::LGui, {0x0B}}; break;                // Win+H
-                case 2: kb = {mod::LCtrl | mod::LShift, {0x07}}; break; // Ctrl+Shift+D
-                case 3: kb = {mod::LGui, {0x07}}; break;                // Launcher+D
+            switch (tapProfile_) {
+                case voice::Windows: kb = {mod::LGui, {0x0B}}; break;   // Win+H
+                case voice::Mac: kb = {mod::LCtrl | mod::LShift, {0x07}}; break; // Ctrl+Shift+D
+                case voice::ChromeOS: kb = {mod::LGui, {0x07}}; break;  // Launcher+D
                 default: dictationTap_ = DictationTap::Idle; return false;
             }
             dictationTap_ = DictationTap::Pressed;
@@ -471,7 +489,7 @@ InputRouter::Output InputRouter::collect(uint32_t nowMs) {
         out.consumerDirty = true;
         consumerRelease_ = false;
     } else if (dictationTap_ == DictationTap::RetryConsumer ||
-               (dictationTap_ == DictationTap::Pending && settings_->dictation == 4)) {
+               (dictationTap_ == DictationTap::Pending && tapProfile_ == voice::Android)) {
         out.consumerDirty = true;
         out.consumer = 0xD8; // HID Consumer Dictation
         consumerRelease_ = true;

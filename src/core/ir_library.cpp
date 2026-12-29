@@ -50,8 +50,25 @@ bool Library::locate(View path, Entry& entry) const {
     return true;
 }
 
+size_t Library::fileCount() const {
+    Entry root;
+    if (!locate({}, root)) return 0;
+    size_t files = 0;
+    // pack_ir writes children before their parent, up to eight levels deep.
+    auto count = [&](auto& self, size_t dir, int depth) -> void {
+        browse(bytes_, dir, [&](View, size_t target, size_t, size_t length) {
+            if (length) ++files;
+            else if (depth < 8 && target < dir) self(self, target, depth + 1);
+            return true;
+        });
+    };
+    count(count, root.target, 0);
+    return files;
+}
+
 void Library::list(View path, int skip, Page& page, View filter) const {
     page.count = 0;
+    page.total = 0;
     page.more = false;
     Entry dir;
     if (!locate(path, dir) || dir.length) return;
@@ -64,10 +81,11 @@ void Library::list(View path, int skip, Page& page, View filter) const {
             }
             if (View(lower, name.size()).find(filter) == View::npos) return true;
         }
+        ++page.total;
         if (skip-- > 0) return true;
         if (page.count == Page::kRows) {
             page.more = true;
-            return false;
+            return true;
         }
         auto& item = page.entries[page.count++];
         item.folder = length == 0;

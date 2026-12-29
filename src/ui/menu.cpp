@@ -13,6 +13,13 @@ constexpr uint16_t kText   = 0xFFFF;
 constexpr uint16_t kDim    = 0x8410;
 constexpr uint16_t kSelBg  = 0x0339;  // selection blue
 constexpr uint16_t kWarn   = 0xFD20;
+constexpr int kSources = 2; // embedded library and TF card
+constexpr int kDeviceRows = kSources + std::size(ui::preset::devices);
+#ifdef IR_STANDARD
+constexpr const char* kEdition = "Standard";
+#else
+constexpr const char* kEdition = "Curated";
+#endif
 
 #ifdef CARDPUTER_VERSION
 #define STRINGIFY_IMPL(x) #x
@@ -62,6 +69,7 @@ void Menu::handleKey(uint8_t keyId) {
     dirty_ = true;
 
     switch (view_) {
+        case View::Devices:
         case View::Remote:
         case View::IrFiles:
             handleRemote(keyId, back);
@@ -129,13 +137,12 @@ void Menu::activate() {
             view_ = View::ConfirmClear;
             break;
         case ItRemote:
-            view_ = View::Remote;
-            sent_ = false;
-            irNotice_ = nullptr;
-            if (!fromFile_) ui::preset::devices[preset_].load(remote_, settings_.language);
+            showDevices();
             break;
         case ItDictation:
-            settings_.dictation = (settings_.dictation + 1) % 5;
+            if (settings_.dictation == voice::Off) settings_.dictation = voice::Auto;
+            else if (settings_.dictation == voice::Auto) settings_.dictation = voice::Windows;
+            else settings_.dictation = (settings_.dictation + 1) % voice::Auto;
             host_.onSettingsChanged();
             break;
         case ItUsbMic:
@@ -190,6 +197,20 @@ void Menu::activate() {
     }
 }
 
+void Menu::showDevices() {
+    view_ = View::Devices;
+    favorite_ = fromFile_ = sent_ = false;
+    irNotice_ = nullptr;
+    button_ = 0;
+}
+
+void Menu::showPreset() {
+    showDevices();
+    view_ = View::Remote;
+    device_ = kSources + preset_;
+    ui::preset::devices[preset_].load(remote_, settings_.language);
+}
+
 void Menu::showFiles(int offset, int row) {
     view_ = View::IrFiles;
     fromFile_ = false;
@@ -220,7 +241,7 @@ void Menu::handleRemote(uint8_t key, bool back) {
             filter_[typed - 1] = '\0';
             showFiles(0, 0);
         } else if (key == keyid::Tab || (back && depth_ == 0)) {
-            activate(); // return to the built-in preset
+            showDevices();
         } else if (back) {
             filter_[0] = '\0';
             *strrchr(folder_, '/') = '\0';
@@ -258,9 +279,12 @@ void Menu::handleRemote(uint8_t key, bool back) {
         return;
     }
 
-    if (usage == 0x05 || key == keyid::Tab) { // B = built-in library, Tab = card
-        const bool wantLibrary = usage == 0x05;
-        if (wantLibrary != embedded) {
+    const bool devices = view_ == View::Devices;
+    if (usage == 0x05 || key == keyid::Tab ||
+        (devices && key == keyid::Enter && device_ < kSources)) {
+        const bool wantLibrary = usage == 0x05 || (key == keyid::Enter && device_ == 0);
+        device_ = wantLibrary ? 0 : 1;
+        if (wantLibrary != embedded || (devices && key == keyid::Enter)) {
             strcpy(folder_, wantLibrary ? "/IR" : "/infrared");
             filter_[0] = '\0';
             depth_ = 0;
@@ -279,24 +303,27 @@ void Menu::handleRemote(uint8_t key, bool back) {
                 host_.loadIr(file_, remote_);
                 button_ = 0;
                 fromFile_ = favorite_ = true;
+                view_ = View::Remote;
             } else {
                 irNotice_ = ui::irNoFavorite(settings_.language);
             }
         }
-    } else if (back && favorite_) {
-        favorite_ = fromFile_ = false;
-        button_ = 0;
-        activate();
-    } else if (back && fromFile_) {
-        showFiles(pos - pos % rows, pos % rows);
+    } else if (devices) {
+        if (back) view_ = View::List;
+        else if (up || down) device_ = (device_ + (up ? kDeviceRows - 1 : 1)) % kDeviceRows;
+        else if (left && device_ >= rows) device_ = (device_ / rows - 1) * rows;
+        else if (right && (device_ / rows + 1) * rows < kDeviceRows) device_ = (device_ / rows + 1) * rows;
+        else if (key == keyid::Enter) {
+            preset_ = device_ - kSources;
+            showPreset();
+        }
     } else if (back) {
-        view_ = View::List;
+        if (fromFile_ && !favorite_) showFiles(pos - pos % rows, pos % rows);
+        else showDevices();
     } else if (left || right) {
         constexpr size_t count = std::size(ui::preset::devices);
         if (!fromFile_) preset_ = (preset_ + (left ? count - 1 : 1)) % count;
-        favorite_ = fromFile_ = false;
-        button_ = 0;
-        activate();
+        showPreset();
     } else if (remote_.size()) {
         const size_t count = remote_.size();
         if (up || down) {
@@ -311,6 +338,7 @@ void Menu::handleRemote(uint8_t key, bool back) {
 
 void Menu::drawRemote(IDisplay& d) {
     const auto lang = settings_.language;
+    const bool devices = view_ == View::Devices;
     const bool browsing = view_ == View::IrFiles;
     char buf[64];
     d.fillRect(0, 0, d.width(), 17, kSelBg);
@@ -318,18 +346,23 @@ void Menu::drawRemote(IDisplay& d) {
         (fromFile_ ? strrchr(file_, '/') + 1 : ui::preset::devices[preset_].name);
     char label[36];
     const bool library = browsing && strncmp(folder_, "/IR", 3) == 0;
-    if (browsing)
-        snprintf(buf, sizeof(buf), "%s  %s", fileLabel(title, 16, label),
+    if (devices)
+        snprintf(buf, sizeof(buf), "%s   %s  %zu .ir", ui::irDevices(lang), kEdition, host_.irFileCount());
+    else if (browsing)
+        snprintf(buf, sizeof(buf), "%s  %s", fileLabel(title, 12, label),
                  library ? (*filter_ ? filter_ : ui::irSearch(lang)) : "SD");
     else
-        snprintf(buf, sizeof(buf), "%s%s", favorite_ ? "* " : "", fileLabel(title, 19, label));
+        snprintf(buf, sizeof(buf), "%s%s", favorite_ ? "* " : "", fileLabel(title, favorite_ ? 17 : 19, label));
     d.drawText(4, 2, buf, kText, 1);
-    if (!browsing) {
+    if (browsing && files_.total) {
+        snprintf(buf, sizeof(buf), "%d/%d", positions_[depth_] + 1, files_.total);
+        d.drawText(184, 2, buf, kWarn, 1);
+    } else if (!browsing && !devices) {
         snprintf(buf, sizeof(buf), "B %s  Tab SD", ui::irLibrary(lang));
         d.drawText(126, 2, buf, kWarn, 1);
     }
-    const int count = browsing ? files_.count : static_cast<int>(remote_.size());
-    const int selected = browsing ? row_ : static_cast<int>(button_);
+    const int count = devices ? kDeviceRows : browsing ? files_.count : static_cast<int>(remote_.size());
+    const int selected = devices ? device_ : browsing ? row_ : static_cast<int>(button_);
     const int first = selected / ir::Page::kRows * ir::Page::kRows;
     if (!count) {
         d.drawText(5, 48, browsing ? ui::irEmpty(lang) : ui::irInvalid(lang), kWarn, 1);
@@ -338,7 +371,11 @@ void Menu::drawRemote(IDisplay& d) {
     for (int i = first; i < count && i < first + ir::Page::kRows; ++i) {
         const int y = 20 + (i - first) * 16;
         if (i == selected) d.fillRect(0, y - 2, d.width(), 16, kSelBg);
-        if (browsing) {
+        if (devices) {
+            if (i == 0) snprintf(buf, sizeof(buf), "> %s  B", ui::irBrowse(lang));
+            else if (i == 1) snprintf(buf, sizeof(buf), "> SD /infrared  Tab");
+            else snprintf(buf, sizeof(buf), "  %s", ui::preset::devices[i - kSources].name);
+        } else if (browsing) {
             const auto& entry = files_.entries[i];
             snprintf(buf, sizeof(buf), "%c %s", entry.folder ? '>' : ' ', fileLabel(entry.name, 35, label));
         } else {
@@ -346,10 +383,12 @@ void Menu::drawRemote(IDisplay& d) {
         }
         d.drawText(5, y, buf, kText, 1);
         if (i == selected && sent_) d.drawText(183, y, ui::irSent(lang), kWarn, 1);
-        if (browsing && i == ir::Page::kRows - 1 && files_.more)
+        if ((browsing && i == ir::Page::kRows - 1 && files_.more) ||
+            (devices && i == first + ir::Page::kRows - 1 && i + 1 < count))
             d.drawText(230, y, ">", kWarn, 1);
     }
-    d.drawText(3, 119, irNotice_ ? irNotice_ : browsing ? ui::irFiles(lang) : ui::irKeys(lang),
+    d.drawText(3, 119, irNotice_ ? irNotice_ : devices ? ui::irChoose(lang) :
+               browsing ? ui::irFiles(lang) : ui::irKeys(lang),
                irNotice_ ? kWarn : kDim, 1);
 }
 
@@ -358,8 +397,7 @@ void Menu::formatValue(uint8_t item, char* buf, unsigned cap) const {
         case ItTransport: snprintf(buf, cap, "%s", settings_.transport == 1 ? "USB" : "BLE"); break;
         case ItLanguage:  snprintf(buf, cap, "%s", ui::languageName(settings_.language)); break;
         case ItDictation: {
-            const char* choices[] = {ui::disabled(settings_.language), "Windows", "Mac/Custom", "ChromeOS", "Android"};
-            snprintf(buf, cap, "%s", choices[settings_.dictation <= 4 ? settings_.dictation : 0]);
+            snprintf(buf, cap, "%s", ui::voiceName(settings_.dictation, settings_.language));
             break;
         }
         case ItUsbMic:    snprintf(buf, cap, "%s", settings_.usbMic ? "Fn+V" : ui::disabled(settings_.language)); break;
@@ -384,16 +422,11 @@ void Menu::draw(IDisplay& d) {
     char buf[64];
 
     auto drawVersion = [&](int y) {
-#ifdef IR_STANDARD
-        constexpr const char* edition = "Standard";
-#else
-        constexpr const char* edition = "Curated";
-#endif
-        snprintf(buf, sizeof(buf), "%s %s  %s", ui::version(lang), kFirmwareVersion, edition);
+        snprintf(buf, sizeof(buf), "%s %s  %s", ui::version(lang), kFirmwareVersion, kEdition);
         d.drawText(8, y, buf, kDim, 1);
     };
 
-    if (view_ == View::Remote || view_ == View::IrFiles) {
+    if (view_ == View::Devices || view_ == View::Remote || view_ == View::IrFiles) {
         drawRemote(d);
     } else if (view_ == View::ConfirmMic) {
         d.drawText(8, 12, ui::items[ItUsbMic](lang), kText, 1);

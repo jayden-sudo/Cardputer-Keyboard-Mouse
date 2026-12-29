@@ -13,6 +13,7 @@ public:
         size_t expanded, offset, length;
     };
     explicit Library(std::string_view bytes) : bytes_(bytes) {}
+    size_t fileCount() const;
     void list(std::string_view path, int skip, Page& page, std::string_view filter = {}) const;
     bool find(std::string_view path, Block& block) const;
 

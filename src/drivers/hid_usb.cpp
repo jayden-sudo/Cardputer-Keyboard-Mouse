@@ -4,6 +4,9 @@
 #include <USBHIDKeyboard.h>
 #include <USBHIDMouse.h>
 #include <USBHIDConsumerControl.h>
+#include <atomic>
+#include <device/dcd.h>
+#include "../core/dictation.h"
 #include "usb_mic.h"
 
 extern "C" bool tud_mounted(void);    // TinyUSB device state (not re-exported by USB.h)
@@ -18,6 +21,8 @@ USBHIDConsumerControl g_consumer;
 
 void (*g_ledCb)(uint8_t, void*) = nullptr;
 void* g_ledCtx = nullptr;
+std::atomic<uint8_t> hostGuess{voice::Off};
+std::atomic<uint32_t> lastHintMs{0};
 
 void usbEventHandler(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == ARDUINO_USB_HID_KEYBOARD_EVENTS && id == ARDUINO_USB_HID_KEYBOARD_LED_EVENT) {
@@ -27,6 +32,28 @@ void usbEventHandler(void*, esp_event_base_t base, int32_t id, void* data) {
 }
 
 } // namespace
+
+// The pinned ESP32-S3 TinyUSB port provides a weak no-op for this hook.
+// Observe the status stage without changing descriptors or sending probes.
+extern "C" void dcd_edpt0_status_complete(uint8_t, const tusb_control_request_t* request) {
+    static voice::UsbHints hints;
+    if (request->bmRequestType != 0x80 || request->bRequest != TUSB_REQ_GET_DESCRIPTOR) return;
+    const uint8_t type = request->wValue >> 8;
+    if (type == TUSB_DESC_DEVICE && !tud_mounted()) {
+        hints = {};
+    } else if (type == TUSB_DESC_STRING) {
+        hints.observe(request->wLength);
+    } else {
+        return;
+    }
+    lastHintMs = millis();
+    hostGuess = hints.guess();
+}
+
+uint8_t UsbHidTransport::detectedHost() const {
+    const auto profile = hostGuess.load();
+    return connected() && millis() - lastHintMs.load() >= 250 ? profile : uint8_t(voice::Off);
+}
 
 void UsbHidTransport::begin(const Settings& settings) {
     static USBCDC console(0);

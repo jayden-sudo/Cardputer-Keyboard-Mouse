@@ -124,26 +124,28 @@ The default is `language=en`. Replace `en` with `zh-CN`, `zh-TW`, `fr`, `it` or 
 
 ## Infrared remote
 
-Hold **BtnA** and select **IR remote**. Point the emitter at the appliance. No computer, pairing or TF card is needed for the presets. HID stays paused while the menu is open.
+Hold **BtnA** and select **IR remote**. The device list shows the edition and the total number of embedded files. Select **Browse library** to open categories, brands and models, or pick the SD folder or one of ten presets. Use `;` / `.` to select, `,` / `/` to change pages and **Enter** to open without transmitting. No computer, pairing or TF card is needed for the built-in library. HID stays paused while the menu is open.
 
-| Key | Remote | TF card browser |
+| Key | Remote | Library or TF card browser |
 | --- | --- | --- |
 | `,` / `/` | Previous / next preset, or return from a file to presets | Previous / next page |
 | `;` / `.` | Select a command | Select a folder or file |
 | **Enter** | Send the selected command once | Open the selection without transmitting |
 | **1–9** | Send the corresponding numbered command | — |
-| **Tab** | Browse `/infrared/` | Return to presets |
-| **Backspace** | Return to the menu or file list | Go up one level |
+| **Tab** | Browse `/infrared/` | Return to devices |
+| **Backspace** | Return to devices or the file list | Erase a filter character or go up one level |
 
 Presets cover Samsung, LG, Sony, Panasonic and TCL TVs, a Midea air conditioner, a Honeywell fan, an Epson projector, a Yamaha receiver and RGB lights. Compatibility varies by model. “Sent” indicates local transmission only. The built-in emitter cannot learn codes.
 
 For more models, copy individual [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) folders into `/infrared/` or reuse a [Bruce infrared folder](https://github.com/BruceDevices/firmware/tree/main/sd_files/infrared). See [models, supported protocols and limits](docs/infrared.md).
 
-**Press B** to browse the offline library. Type letters or digits to filter the current folder, use Backspace to erase a character, or the backtick to go up. Open a built-in file and press **F** to save one favorite in internal storage. Press **F** on a preset to recall it. Opening a file never sends a command.
+**B** also opens the offline library. The header shows the current position and total matches in this folder. Type letters or digits to filter, use Backspace to erase a character, or the backtick to go up. Open a built-in file and press **F** to save one favorite in internal storage. Press **F** in the device list or on a preset to recall it. Large remotes are split into parts, giving 2,129 browsable files in Curated and 10,648 in Standard.
 
 **Curated** includes 2,013 source remotes and retains the default two-slot partition table. **Standard** includes all 8,859 readable source remotes, including the batch-converted collection. Its standalone image uses one 7 MiB app partition. Both work offline. Back up local data before switching layouts. For M5Launcher use only the matching `-app.bin` and check available contiguous space. The full image replaces the bootloader and partition table.
 
 ## Host dictation
+
+**Auto** is the first option after Off. On USB, the firmware estimates Windows, Mac or Android from enumeration requests. Linux can look like Android. Check the bottom of the screen before pressing **Fn+V**. A question mark means no shortcut will be sent. Use **Fn+C** while connected to cycle through Windows, Mac, Android and automatic detection. USB overrides reset on disconnect or suspend. BLE remembers your **Fn+C** choice separately for each slot, starting with no selection. Clearing pairings resets these choices. Mac still requires a custom shortcut.
 
 In Settings → **Fn+V dictation**, press Enter to select Windows (Win+H), Mac/Custom (Ctrl+Shift+D), ChromeOS (Launcher+D), Android (Dictation key) or Off (default). Enable dictation on the host and assign the matching shortcut for Mac/Custom. In keyboard or combo mode focus a text field, press **Fn+V** once, and speak into the host microphone. The host handles recognition and permissions. Android 16 introduced [KEYCODE_DICTATE](https://developer.android.com/reference/android/view/KeyEvent#KEYCODE_DICTATE). Support depends on the device and input method. Previously paired BLE hosts may need to pair again for the new Consumer Control report.
 

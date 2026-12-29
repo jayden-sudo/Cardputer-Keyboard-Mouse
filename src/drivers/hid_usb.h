@@ -13,6 +13,7 @@ class UsbHidTransport : public IHidTransport {
 public:
     void begin(const Settings& s) override;
     bool connected() const override;
+    uint8_t detectedHost() const;
     bool sendKeyboard(const KeyboardReport& r) override;
     bool sendConsumer(uint16_t usage) override;
     bool sendMouse(const MouseReport& r) override;

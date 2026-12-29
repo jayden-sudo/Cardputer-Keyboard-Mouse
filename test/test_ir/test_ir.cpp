@@ -56,15 +56,43 @@ void test_bruce_raw_preserves_long_gaps() {
     TEST_ASSERT_EQUAL_UINT32(101740, remote[0].signal.timings[1]);
 }
 
+void visitPages(const ir::Library& library, const std::string& path, int& files) {
+    ir::Page page;
+    int offset = 0;
+    do {
+        library.list(path, offset, page);
+        TEST_ASSERT_TRUE(page.count > 0 && page.count <= ir::Page::kRows);
+        for (int i = 0; i < page.count; ++i) {
+            const auto& entry = page.entries[i];
+            const auto child = path + "/" + entry.name;
+            if (entry.folder) {
+                visitPages(library, child, files);
+            } else {
+                ir::Library::Block block;
+                TEST_ASSERT_TRUE_MESSAGE(library.find(child, block), child.c_str());
+                ++files;
+            }
+        }
+        offset += page.count;
+        TEST_ASSERT_EQUAL(offset < page.total, page.more);
+    } while (page.more);
+    TEST_ASSERT_EQUAL(page.total, offset);
+}
+
 void test_offline_library_search_and_bounds() {
     for (const char* edition : {"curated", "standard"}) {
         std::ifstream f(std::string("assets/") + edition + "/remotes.bin", std::ios::binary);
         TEST_ASSERT_TRUE(f.good());
         std::string data(std::istreambuf_iterator<char>{f}, {});
         ir::Library library(data);
+        int files = 0;
+        visitPages(library, "", files);
+        TEST_ASSERT_EQUAL(files, library.fileCount());
+        TEST_ASSERT_EQUAL(std::string(edition) == "standard" ? 10648 : 2129, files);
         ir::Page page;
         library.list("/TVs", 0, page, "xiaomi");
         TEST_ASSERT_EQUAL(1, page.count);
+        TEST_ASSERT_EQUAL(1, page.total);
         TEST_ASSERT_TRUE(page.entries[0].folder);
         ir::Library::Block block;
         TEST_ASSERT_TRUE(library.find("/TVs/Xiaomi/Xiaomi_TV.ir", block));

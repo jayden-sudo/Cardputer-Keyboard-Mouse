@@ -13,6 +13,7 @@ struct MenuHost {
     virtual void onClearBonds() = 0;
     virtual void onSettingsChanged() = 0;                   // re-apply tuning + schedule save
     virtual void onRecalibrate() = 0;
+    virtual size_t irFileCount() const = 0;
     virtual void listIr(const char* path, int offset, ir::Page& page, const char* filter) = 0;
     virtual void loadIr(const char* path, ir::Remote& remote) = 0;
     virtual bool saveFavorite(const char* path) = 0;
@@ -41,11 +42,13 @@ private:
         ItTransport = 0, ItLanguage, ItSlot, ItClearBonds, ItRemote, ItDictation, ItUsbMic, ItSens, ItClutch,
         ItCursor, ItRecal, ItBright, ItOrientation, ItName, ItAbout, ItemCount
     };
-    enum class View : uint8_t { List, ConfirmTransport, ConfirmMic, ConfirmClear, About, Remote, IrFiles };
+    enum class View : uint8_t { List, ConfirmTransport, ConfirmMic, ConfirmClear, About, Devices, Remote, IrFiles };
 
     void activate();
     void handleRemote(uint8_t keyId, bool back);
     void drawRemote(IDisplay& d);
+    void showDevices();
+    void showPreset();
     void showFiles(int offset, int row);
     void formatValue(uint8_t item, char* buf, unsigned cap) const;
 
@@ -67,6 +70,7 @@ private:
     int positions_[9] = {};
     int depth_ = 0;
     int row_ = 0;
+    int device_ = 0;
     size_t preset_ = 0;
     size_t button_ = 0;
     bool fromFile_ = false;

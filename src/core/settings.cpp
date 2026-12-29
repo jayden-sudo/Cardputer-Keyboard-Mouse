@@ -53,12 +53,14 @@ size_t Settings::toText(char* buf, size_t cap) const {
                            "brightness=%u\n"
                            "orientation=%u\n"
                            "dictation=%u\n"
+                           "ble_voice=%u%u%u\n"
                            "usb_mic=%u\n"
                            "language=%s\n"
                            "ble_name=%s\n",
                            version, transport, inputMode, sensLevel,
                            clutchMode, cursorSource, bleSlot, brightness, orientation,
-                           dictation, usbMic, languageCode(language), bleName);
+                           dictation, bleVoice[0], bleVoice[1], bleVoice[2],
+                           usbMic, languageCode(language), bleName);
     if (n < 0 || static_cast<size_t>(n) >= cap) return 0;
     return static_cast<size_t>(n);
 }
@@ -101,7 +103,12 @@ bool Settings::fromText(const char* buf) {
             } else if (keyIs(k, klen, "orientation")) {
                 any |= applyRanged(orientation, v, vlen, 0, 2);
             } else if (keyIs(k, klen, "dictation")) {
-                any |= applyRanged(dictation, v, vlen, 0, 4);
+                any |= applyRanged(dictation, v, vlen, 0, voice::Auto);
+            } else if (keyIs(k, klen, "ble_voice") && vlen == 3) {
+                if (strspn(v, "0124") == 3) {
+                    for (int i = 0; i < 3; ++i) bleVoice[i] = v[i] - '0';
+                    any = true;
+                }
             } else if (keyIs(k, klen, "usb_mic")) {
                 any |= applyRanged(usbMic, v, vlen, 0, 1);
             } else if (keyIs(k, klen, "language")) {

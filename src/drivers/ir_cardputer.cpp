@@ -42,9 +42,15 @@ void loadEmbedded(const char* path, ir::Remote& remote) {
 }
 }
 
+size_t IrCardputer::fileCount() {
+    static const size_t count = library.fileCount();
+    return count;
+}
+
 void IrCardputer::list(const char* path, int offset, ir::Page& page, const char* filter) {
     if (strncmp(path, "/IR", 3) == 0) return library.list(path + 3, offset, page, filter);
     page.count = 0;
+    page.total = 0;
     page.more = false;
     if (!SD.exists(path)) return;
     File dir = SD.open(path);

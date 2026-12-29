@@ -125,11 +125,13 @@ Par défaut, `language=en`. Autres valeurs `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
 
 ## Télécommande IR
 
-Maintenez **BtnA** et ouvrez **Télécommande IR**. Choisissez un des dix profils avec `,` et `/`, puis une commande avec `;` et `.`. Visez le récepteur et appuyez sur **Entrée** pour envoyer ou sur **1–9** pour un envoi direct. **Retour arrière** permet de revenir. **Tab** ouvre les [fichiers `.ir`](../README.md#infrared-remote) de la carte TF. La compatibilité dépend du modèle. L’émetteur fonctionne sans ordinateur et ne permet pas d’apprendre des codes.
+Maintenez **BtnA** et ouvrez **Télécommande IR**. La liste indique le nombre de fichiers intégrés. Avec `;` et `.`, choisissez la bibliothèque, la carte TF ou un des dix profils. Utilisez `,` et `/` pour changer de page et **Entrée** pour ouvrir. Sélectionnez ensuite une commande avec `;` et `.`. Visez le récepteur et appuyez sur **Entrée** pour envoyer ou sur **1–9** pour un envoi direct. **Retour arrière** permet de revenir. **Tab** ouvre les [fichiers `.ir`](../README.md#infrared-remote) de la carte TF. La compatibilité dépend du modèle. L’émetteur fonctionne sans ordinateur et ne permet pas d’apprendre des codes.
 
 **B** ouvre la bibliothèque intégrée. Tapez pour filtrer le dossier. **F** enregistre un fichier intégré comme favori et le rappelle depuis les profils. Curated inclut 2 013 fichiers sources, Standard en inclut 8 859. Vérifiez l’espace dans M5Launcher et choisissez `-app.bin`. Sauvegardez vos données avant d’installer l’image complète Standard à partition applicative unique.
 
 **Dictée Fn+V** est désactivée par défaut. Choisissez Windows (Win+H), Mac/Custom (Ctrl+Maj+D à configurer) ou ChromeOS (Launcher+D). En mode clavier ou combiné, **Fn+V** lance la dictée sur l’hôte, qui utilise son propre microphone.
+
+En mode **Auto**, la connexion USB permet d’estimer le système (Windows, Mac ou Android). Linux peut apparaître comme Android. Vérifiez le bas de l’écran avant de dicter. Le symbole `?` indique qu’aucun raccourci ne sera envoyé. **Fn+C** permet de choisir le système. Le choix est temporaire en USB et mémorisé par profil en Bluetooth.
 
 Le profil Android envoie la touche Dictée (Android 16 et méthode de saisie compatible). Pour utiliser le micro du Cardputer, activez **Micro USB** et confirmez le redémarrage en mode USB. Sélectionnez cette entrée sur l’hôte, puis maintenez **Fn+V** et parlez lorsque **MIC USB** apparaît. Relâchez pour arrêter la capture. Vous pouvez aussi désactiver le raccourci et lancer la dictée manuellement. En Bluetooth, seul le raccourci est transmis.
 

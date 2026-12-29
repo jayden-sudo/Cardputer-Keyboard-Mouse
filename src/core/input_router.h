@@ -31,6 +31,16 @@ public:
     // UI queries
     InputMode mode() const { return mode_; }
     bool micHeld() const { return micHeld_; }
+    void setAutoHost(uint8_t profile);
+    uint8_t dictationProfile() const {
+        if (!settings_) return voice::Off;
+        return settings_->dictation == voice::Auto ? autoHost_ : settings_->dictation;
+    }
+    bool takeHostCycle() {
+        const bool pending = cycleHost_;
+        cycleHost_ = false;
+        return pending;
+    }
     void retryConsumer(uint16_t usage);
     bool fnHeld() const { return fn_; }
     bool cursorMoveEnabled() const { return lastMoveEnabled_; }
@@ -109,6 +119,9 @@ private:
 
     // Keep the shortcut separate from physical modifiers and the 6KRO slots.
     bool micHeld_ = false;
+    bool cycleHost_ = false;
+    uint8_t autoHost_ = voice::Off;
+    uint8_t tapProfile_ = voice::Off;
     bool consumerRelease_ = false;
     enum class DictationTap : uint8_t { Idle, Pending, Pressed, Released, RetryConsumer };
     DictationTap dictationTap_ = DictationTap::Idle;

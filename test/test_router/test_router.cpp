@@ -111,6 +111,63 @@ void test_keyboard_mode_no_mouse_actions() {
 
 // ---- Fn+V host dictation ------------------------------------------------
 
+void test_auto_voice_uses_only_one_host_shortcut() {
+    struct Case { std::initializer_list<int> lengths; uint8_t host, modifier, key; };
+    const Case cases[] = {
+        {{255, 4, 255}, voice::Windows, mod::LGui, 0x0B},
+        {{2, 4, 2, 32, 255}, voice::Mac, mod::LCtrl | mod::LShift, 0x07},
+        {{255, 255, 255, 255}, voice::Android, 0, 0},
+        {{255, 255}, voice::Off, 0, 0},
+        {{2, 4, 2, 20}, voice::Off, 0, 0}
+    };
+    for (const auto& c : cases) {
+        voice::UsbHints hints;
+        for (auto length : c.lengths) hints.observe(length);
+        TEST_ASSERT_EQUAL(c.host, hints.guess());
+        Fixture f;
+        f.settings.dictation = voice::Auto;
+        f.settings.transport = 1;
+        f.settings.usbMic = 1;
+        f.router.setAutoHost(hints.guess());
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        const auto out = f.router.collect(100);
+        TEST_ASSERT_TRUE(f.router.micHeld());
+        TEST_ASSERT_EQUAL(c.key != 0, out.kbDirty);
+        TEST_ASSERT_EQUAL(c.key, out.kb.keys[0]);
+        TEST_ASSERT_EQUAL(c.modifier, out.kb.modifiers);
+        TEST_ASSERT_EQUAL(c.host == voice::Android, out.consumerDirty);
+        TEST_ASSERT_EQUAL(c.host == voice::Android ? 0xd8 : 0, out.consumer);
+        const auto release = f.router.collect(104);
+        TEST_ASSERT_EQUAL(out.kbDirty, release.kbDirty);
+        TEST_ASSERT_EQUAL(out.consumerDirty, release.consumerDirty);
+        TEST_ASSERT_TRUE(release.kb == KeyboardReport{} && release.consumer == 0);
+    }
+}
+
+void test_auto_host_cycle_is_local_and_disconnect_cancels_retry() {
+    Fixture f;
+    f.settings.dictation = voice::Auto;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyC, true);
+    TEST_ASSERT_TRUE(f.router.takeHostCycle());
+    TEST_ASSERT_FALSE(f.router.takeHostCycle());
+    const auto choose = f.router.collect(100);
+    TEST_ASSERT_FALSE(choose.kbDirty || choose.consumerDirty || f.router.micHeld());
+    f.key(keyid::KeyC, false);
+    f.router.setAutoHost(voice::Android);
+    f.key(keyid::KeyV, true);
+    f.router.retryConsumer(f.router.collect(104).consumer);
+    f.router.setAutoHost(voice::Off);
+    f.router.setAutoHost(voice::Windows);
+    const auto after = f.router.collect(108);
+    TEST_ASSERT_FALSE(after.kbDirty || after.consumerDirty);
+    f.key(keyid::KeyV, false);
+    f.settings.dictation = voice::Mac;
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_EQUAL(0x07, f.router.collect(112).kb.keys[0]);
+}
+
 void test_dictation_shortcuts_once_per_press() {
     struct Case { uint8_t mode, profile, modifiers, usage; };
     const Case cases[] = {
@@ -209,7 +266,7 @@ void test_dictation_off_invalid_or_mouse() {
     f.key(keyid::KeyV, true);
     TEST_ASSERT_FALSE(f.router.collect(1000).kbDirty);
     f.key(keyid::KeyV, false);
-    f.settings.dictation = 5;
+    f.settings.dictation = 6;
     f.key(keyid::KeyV, true);
     TEST_ASSERT_FALSE(f.router.collect(1004).kbDirty);
 
@@ -773,6 +830,8 @@ int main(int, char**) {
     RUN_TEST(test_keyboard_mode_plain_and_fn_layer);
     RUN_TEST(test_keyboard_mode_modifiers);
     RUN_TEST(test_keyboard_mode_no_mouse_actions);
+    RUN_TEST(test_auto_voice_uses_only_one_host_shortcut);
+    RUN_TEST(test_auto_host_cycle_is_local_and_disconnect_cancels_retry);
     RUN_TEST(test_dictation_shortcuts_once_per_press);
     RUN_TEST(test_android_consumer_press_release_and_retry);
     RUN_TEST(test_android_does_not_replay_failed_press_after_key_up);

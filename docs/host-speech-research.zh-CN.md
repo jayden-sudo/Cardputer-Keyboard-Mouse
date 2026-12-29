@@ -12,6 +12,14 @@
 - 板载收音同时要求 USB 已连接、主机已打开输入流且用户按住 Fn+V。使用两个 5 毫秒缓冲区传递单声道 PCM16，采样率 16 kHz。主机保持音频流打开时，松键后只发送静音。进入设置菜单会停止收音，断连后须松开按键再使用。
 - 识别程序可能继续录音或选用其他麦克风。屏幕上的 MIC USB 只反映板载采集状态。固件不保存录音，主机如何处理音频由主机及其识别服务决定。
 
+## 自动选择听写键
+
+设置 `dictation=5` 后，USB 模式会观察主机请求字符串描述符时给出的长度。固件通过 [TinyUSB 的状态阶段回调](../src/drivers/hid_usb.cpp)收集线索，等待 250 毫秒后使用[推测结果](../src/core/dictation.h)。它不会依次向主机试发多个组合键。此方法参考了 [QMK 关于 USB 主机识别的说明](https://docs.qmk.fm/features/os_detection)和[请求长度的观察结果](https://github.com/qmk/qmk_firmware/blob/master/quantum/os_detection.c)。USB 切换器、系统版本和缓存都可能影响推测。连续的 255 字节请求只提示 Linux 类主机，固件为此选择 Android 听写键，无法据此确认是手机。
+
+屏幕显示 `Auto ?` 时，按 Fn+V 不会发送快捷键。仍可按住 Fn+V 使用已单独开启的 USB 麦克风。按 Fn+C 手动指定本次连接的系统，切回 Auto 即恢复检测。Mac 选项使用 Ctrl+Shift+D，须先在 [Mac 听写设置](https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac)中绑定。
+
+蓝牙没有这组 USB 请求。自动模式按槽位读取 `ble_voice` 的三个数字，每位分别使用 0（未选）、1（Windows）、2（Mac）或 4（Android）。Fn+C 只改当前槽位，清除配对会一起重置这些记录。手动固定的听写选项保持全局生效。
+
 ## 传输方式
 
 | 路径 | 主机如何接收 | 对当前硬件的判断 |
@@ -45,3 +53,4 @@ Android 13（API 33）起，配套程序可以用 [RecognizerIntent.EXTRA_AUDIO_
 2. 启用 USB 麦克风，分别在桌面和 Android 上选择或确认输入设备。将手机与 Cardputer 放远，轮流对着两端说不同短语，比较录音和听写的实际声源。
 3. 分别经 USB 和 BLE 在 Android 文本框触发听写，记录系统、内核、输入法版本和实际响应。区分返回主页、打开助手、启动听写及最终填入文本。
 4. 检查关闭选项、拔线、切换连接和休眠后的采集状态，确认重连时不会回放旧音频。
+5. 在三种系统上分别冷插拔 USB，记录屏幕推测和实际听写响应。检查 Fn+C 覆盖、断开重连、切换蓝牙槽位和重启后的选择是否符合预期。

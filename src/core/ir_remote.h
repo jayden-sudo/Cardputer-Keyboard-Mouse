@@ -30,6 +30,7 @@ struct Page {
     struct Entry { char name[96]; bool folder; };
     Entry entries[kRows];
     int count = 0;
+    int total = 0; // all matching entries, or zero for a streaming SD listing
     bool more = false;
 };
 

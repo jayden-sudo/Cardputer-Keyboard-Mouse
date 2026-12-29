@@ -124,11 +124,13 @@ Padrão `language=en`. Outros valores `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
 
 ## Controle IR
 
-Segure **BtnA** e escolha **Controle IR**. Use `,` e `/` para alternar entre os dez perfis e `;` e `.` para selecionar um comando. Aponte para o receptor e pressione **Enter** para enviar ou **1–9** para enviar diretamente o comando numerado. **Backspace** volta à tela anterior. **Tab** abre os [arquivos `.ir`](../README.md#infrared-remote) do cartão TF. A compatibilidade varia conforme o modelo. O emissor funciona sem computador e não aprende códigos.
+Segure **BtnA** e escolha **Controle IR**. A lista mostra o total de arquivos internos. Use `;` e `.` para escolher a biblioteca, o cartão TF ou um dos dez perfis. Use `,` e `/` para mudar de página e **Enter** para abrir. Selecione o comando com `;` e `.`. Aponte para o receptor e pressione **Enter** para enviar ou **1–9** para enviar diretamente o comando numerado. **Backspace** volta à tela anterior. **Tab** abre os [arquivos `.ir`](../README.md#infrared-remote) do cartão TF. A compatibilidade varia conforme o modelo. O emissor funciona sem computador e não aprende códigos.
 
 Pressione **B** para abrir a biblioteca interna e digite para filtrar a pasta. **F** salva um arquivo interno como favorito e o recupera na tela de perfis. Curated inclui 2.013 arquivos de origem e Standard inclui 8.859. Confira o espaço no M5Launcher e use `-app.bin`. Faça backup antes de instalar a imagem completa Standard com uma única partição de aplicativo.
 
 **Ditado Fn+V** vem desativado. Selecione Windows (Win+H), Mac/Custom (Ctrl+Shift+D configurado manualmente) ou ChromeOS (Launcher+D). No modo teclado ou combinado, **Fn+V** inicia o ditado no dispositivo conectado, usando o microfone dele.
+
+No modo **Auto**, o dispositivo tenta identificar Windows, Mac ou Android via USB. O Linux pode aparecer como Android. Confira a parte inferior da tela. Com `?`, nenhum atalho é enviado. **Fn+C** seleciona o sistema para a sessão USB ou salva a escolha no perfil Bluetooth atual.
 
 O perfil Android envia a tecla de ditado (Android 16 e método de entrada compatível). Para usar o microfone do Cardputer, ative **Microfone USB** e confirme a reinicialização no modo USB. Selecione essa entrada no dispositivo, segure **Fn+V** e fale quando aparecer **MIC USB**. Solte para parar a captura. Você também pode desativar o atalho e iniciar o ditado manualmente. Via Bluetooth, apenas o atalho é enviado.
 

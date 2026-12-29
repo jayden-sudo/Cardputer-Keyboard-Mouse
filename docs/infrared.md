@@ -23,7 +23,7 @@ The command values come from [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-
 
 ## Offline library
 
-Press **B** on the remote page to browse by category and brand. Type letters or digits to narrow the current folder. Open a file and press **F** to save it as the single favorite in NVS. Press **F** on a preset to recall it. The bookmark stores a path, so a favorite under `_Converted_/` needs the Standard edition.
+Open **IR remote** and select **Browse library** at the top of the device list, or press **B**. Each screen shows six entries. Use `,` and `/` to turn pages and **Enter** to open a category, brand or model. The header shows the position and total matches in the current folder. Type letters or digits to narrow the selection. Open a file and press **F** to save it as the single favorite in NVS. Press **F** in the device list or on a preset to recall it. The bookmark stores a path, so a favorite under `_Converted_/` needs the Standard edition.
 
 Both editions embed data from the [same CC0-1.0 snapshot](https://github.com/Lucaslhm/Flipper-IRDB/tree/677dcea60a8bcfb4071062bbb6bf518768505628). Curated omits `_Converted_/`. Standard includes every source retained by the packer. Large files are split at button boundaries. The counts below describe parseable commands, with no guarantee of compatibility with a particular appliance.
 

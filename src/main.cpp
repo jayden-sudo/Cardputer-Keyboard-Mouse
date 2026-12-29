@@ -36,6 +36,7 @@ BleHidTransport bleTransport;
 IHidTransport*  transport = nullptr;
 
 bool imuOk = false;
+uint8_t usbVoiceOverride = voice::Off;
 volatile bool capsLock = false;
 int batteryPct = -1;
 
@@ -73,13 +74,18 @@ public:
         scheduleSave();
         transport->switchHostSlot(slot);
     }
-    void onClearBonds() override { transport->clearBonding(); }
+    void onClearBonds() override {
+        transport->clearBonding();
+        for (auto& profile : settings.bleVoice) profile = voice::Off;
+        scheduleSave();
+    }
     void onSettingsChanged() override {
         mouseEngine.configure(makeTuning(settings));
         display.setBrightnessPct(settings.brightness);  // idempotent, instant feedback
         scheduleSave();
     }
     void onRecalibrate() override { mouseEngine.requestRecalibration(); }
+    size_t irFileCount() const override { return IrCardputer::fileCount(); }
     void listIr(const char* path, int offset, ir::Page& page, const char* filter) override {
         IrCardputer::list(path, offset, page, filter);
     }
@@ -157,6 +163,9 @@ void uiTick() {
     m.mode = static_cast<uint8_t>(router.mode());
     m.caps = capsLock;
     m.micActive = usbMic::active();
+    m.voiceAuto = settings.dictation == voice::Auto;
+    m.voiceDetected = m.voiceAuto && m.usb && usbVoiceOverride == voice::Off;
+    m.voiceProfile = router.dictationProfile();
     m.sens = settings.sensLevel;
     m.battery = batteryPct;
     m.calibrated = mouseEngine.calibrated();
@@ -218,12 +227,28 @@ void loop() {
     const uint32_t now = millis();
 
     M5Cardputer.update();  // keyboard FIFO + BtnA (I2C, main task only)
+    if (settings.transport == 1) {
+        if (!usbTransport.connected() || settings.dictation != voice::Auto)
+            usbVoiceOverride = voice::Off;
+        router.setAutoHost(usbVoiceOverride ? usbVoiceOverride : usbTransport.detectedHost());
+    } else {
+        router.setAutoHost(transport->connected() ? settings.bleVoice[settings.bleSlot] : voice::Off);
+    }
     keySource.poll();
     tracker.update(keySource.pressedMask(), [&](KeyStateTracker::Event e) {
         noteActivity(now);
         router.onKeyEvent(e.keyId, e.down);
         if (menu.isOpen() && e.down) menu.handleKey(e.keyId);
     });
+    if (router.takeHostCycle() && transport->connected()) {
+        if (settings.transport == 1) {
+            usbVoiceOverride = voice::nextHost(usbVoiceOverride);
+        } else {
+            auto& profile = settings.bleVoice[settings.bleSlot];
+            profile = voice::nextHost(profile);
+            scheduleSave();
+        }
+    }
 
     // BtnA: router sees the raw level (short press = click); a >=700 ms hold
     // toggles the settings menu once per press.

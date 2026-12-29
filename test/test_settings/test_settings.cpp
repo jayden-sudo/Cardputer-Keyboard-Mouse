@@ -51,12 +51,13 @@ void test_dictation_legacy_range_and_capacity() {
     TEST_ASSERT_EQUAL_UINT8(1, s.dictation);
     TEST_ASSERT_TRUE(s.fromText("version=1\ntransport=1\n"));
     TEST_ASSERT_EQUAL_UINT8(0, s.dictation);
-    for (const char* line : {"dictation=-1", "dictation=5", "usb_mic=2", "dictation=x", "dictation="}) {
+    for (const char* line : {"dictation=-1", "dictation=6", "usb_mic=2", "dictation=x", "dictation=",
+                             "ble_voice=123", "ble_voice=10", "ble_voice=0112"}) {
         TEST_ASSERT_FALSE(s.fromText(line));
         TEST_ASSERT_EQUAL_UINT8(0, s.dictation);
     }
     TEST_ASSERT_TRUE(s.fromText("dictation=0"));
-    TEST_ASSERT_TRUE(s.fromText("dictation=4\nusb_mic=1"));
+    TEST_ASSERT_TRUE(s.fromText("dictation=5\nusb_mic=1\nble_voice=124"));
     s.version = 255;
     s.brightness = 100;
     s.language = Language::Simplified;
@@ -65,7 +66,10 @@ void test_dictation_legacy_range_and_capacity() {
     TEST_ASSERT_TRUE(s.toText(buf, sizeof(buf)) > 0);
     Settings restored;
     TEST_ASSERT_TRUE(restored.fromText(buf));
-    TEST_ASSERT_EQUAL_UINT8(4, restored.dictation);
+    TEST_ASSERT_EQUAL_UINT8(voice::Auto, restored.dictation);
+    TEST_ASSERT_EQUAL_UINT8(voice::Windows, restored.bleVoice[0]);
+    TEST_ASSERT_EQUAL_UINT8(voice::Mac, restored.bleVoice[1]);
+    TEST_ASSERT_EQUAL_UINT8(voice::Android, restored.bleVoice[2]);
     TEST_ASSERT_EQUAL_UINT8(1, restored.usbMic);
     TEST_ASSERT_EQUAL_STRING(s.bleName, restored.bleName);
 }

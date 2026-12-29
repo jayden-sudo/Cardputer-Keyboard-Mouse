@@ -16,6 +16,9 @@ public:
         uint8_t mode = 2;             // InputMode
         bool    caps = false;
         bool    micActive = false;
+        bool    voiceAuto = false;
+        bool    voiceDetected = false;
+        uint8_t voiceProfile = voice::Off;
         uint8_t sens = 3;
         int     battery = -1;         // percent, -1 unknown
         bool    calibrated = true;
@@ -28,6 +31,8 @@ public:
         bool operator==(const Model& o) const {
             return language == o.language && usb == o.usb && slot == o.slot && connState == o.connState &&
                    mode == o.mode && caps == o.caps && micActive == o.micActive && sens == o.sens &&
+                   voiceAuto == o.voiceAuto && voiceDetected == o.voiceDetected &&
+                   voiceProfile == o.voiceProfile &&
                    battery == o.battery && calibrated == o.calibrated &&
                    moveEnabled == o.moveEnabled && arrowSource == o.arrowSource &&
                    imuFailed == o.imuFailed;

@@ -36,6 +36,7 @@ constexpr uint8_t KeyK      = 37;   // row2 col9 (arrow-source right button)
 constexpr uint8_t Semicolon = 39;   // row2 col11
 constexpr uint8_t Enter     = 41;   // row2 col13
 constexpr uint8_t Opt       = 43;   // row3 col1 (LGui / mouse-combo prefix)
+constexpr uint8_t KeyC      = 47;   // row3 col5 (Fn+C = choose host in Auto)
 constexpr uint8_t KeyV      = 48;   // row3 col6 (Fn+V = host dictation)
 constexpr uint8_t KeyN      = 50;   // row3 col8 (arrow-source wheel down)
 constexpr uint8_t KeyM      = 51;   // row3 col9 (middle button)
