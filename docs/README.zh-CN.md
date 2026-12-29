@@ -109,7 +109,7 @@
 
 设置保存在 TF 卡的 **`/kbmouse/settings.txt`**(纯文本 `key=value`,可放心手动编辑);未插卡时退回内部 flash 存储。
 
-默认值为 `language=en`，还可将 `en` 改为 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
+首次启动默认显示英语（`language=en`）。在 **Language（语言）** 上按 **Enter** 循环切换，退出菜单时立即保存尚未写入的设置。下次启动会恢复已保存的语言。也可在配置文件中将 `en` 改为 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
 
 ## 红外遥控
 

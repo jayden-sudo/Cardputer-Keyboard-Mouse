@@ -120,7 +120,7 @@ Settings are stored in **`/kbmouse/settings.txt`** on the TF card (plain
 `key=value`, safe to hand-edit), with fallback to internal flash when no card
 is present.
 
-The default is `language=en`. Replace `en` with `zh-CN`, `zh-TW`, `fr`, `it` or `pt` to change the display language.
+The display starts in English (`language=en`) unless you have saved another language. Press **Enter** on **Language** to cycle through the six options. Closing the menu saves pending changes immediately. You can also set `language` to `zh-CN`, `zh-TW`, `fr`, `it` or `pt` in the settings file.
 
 ## Infrared remote
 

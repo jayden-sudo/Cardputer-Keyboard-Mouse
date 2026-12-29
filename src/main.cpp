@@ -42,12 +42,27 @@ int batteryPct = -1;
 
 // Deferred (debounced) settings save: coalesce bursts of menu changes.
 bool     savePending = false;
+bool     saveRetried = false;
 uint32_t saveRequestMs = 0;
 constexpr uint32_t kSaveDebounceMs = 500;
 
 void scheduleSave() {
     savePending = true;
+    saveRetried = false;
     saveRequestMs = millis();
+}
+
+void flushSettings(bool menuClosed) {
+    if (!savePending || (!menuClosed && millis() - saveRequestMs < kSaveDebounceMs)) return;
+    savePending = false;
+    if (store.save(settings)) return;
+    log_w("Settings write failed (%s)", store.backendName());
+    // A transient card error shouldn't lose a language change. Avoid repeatedly
+    // blocking the input loop on a missing or unwritable card.
+    if (!saveRetried) {
+        savePending = saveRetried = true;
+        saveRequestMs = millis();
+    }
 }
 
 MouseTuning makeTuning(const Settings& s) {
@@ -225,6 +240,7 @@ void setup() {
 
 void loop() {
     const uint32_t now = millis();
+    const bool menuOpenAtStart = menu.isOpen();
 
     M5Cardputer.update();  // keyboard FIFO + BtnA (I2C, main task only)
     if (settings.transport == 1) {
@@ -326,10 +342,7 @@ void loop() {
         settings.inputMode = static_cast<uint8_t>(router.mode());
         scheduleSave();
     }
-    if (savePending && now - saveRequestMs >= kSaveDebounceMs) {
-        savePending = false;
-        store.save(settings);
-    }
+    flushSettings(menuOpenAtStart && !menu.isOpen());
 
     delay(1);  // yield, keeps the loop ~1 kHz
 }
