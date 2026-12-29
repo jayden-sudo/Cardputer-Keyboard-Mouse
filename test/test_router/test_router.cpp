@@ -109,6 +109,34 @@ void test_keyboard_mode_no_mouse_actions() {
     TEST_ASSERT_FALSE(out.msDirty);
 }
 
+// Replay a steady tilt with independent IMU and HID clocks, as in loop().
+void checkSteadyTilt(int sampleMs) {
+    Fixture f;
+    f.calibrateEngine();
+    f.router.collect(1000);
+    f.settle();
+    int minStep = 127, maxStep = 0, total = 0, gaps = 0;
+    for (int ms = 1; ms <= 1100; ++ms) {
+        if (ms % sampleMs == 0) f.engine.feedAccel({0.35f, 0, 0.94f}, sampleMs * 1000);
+        if (ms % 4 != 0) continue;
+        const auto out = f.router.collect(1000 + ms);
+        if (ms <= 100) continue;
+        const int step = -out.ms.dx;
+        if (!step) ++gaps;
+        if (step < minStep) minStep = step;
+        if (step > maxStep) maxStep = step;
+        total += step;
+    }
+    TEST_ASSERT_EQUAL(0, gaps);
+    TEST_ASSERT_TRUE(maxStep - minStep <= 1);
+    TEST_ASSERT_INT_WITHIN(2, 494, total);
+}
+
+void test_steady_tilt_has_even_hid_steps() {
+    checkSteadyTilt(5);
+    checkSteadyTilt(10);
+}
+
 // ---- Fn+V host dictation ------------------------------------------------
 
 void test_auto_voice_uses_only_one_host_shortcut() {
@@ -830,6 +858,7 @@ int main(int, char**) {
     RUN_TEST(test_keyboard_mode_plain_and_fn_layer);
     RUN_TEST(test_keyboard_mode_modifiers);
     RUN_TEST(test_keyboard_mode_no_mouse_actions);
+    RUN_TEST(test_steady_tilt_has_even_hid_steps);
     RUN_TEST(test_auto_voice_uses_only_one_host_shortcut);
     RUN_TEST(test_auto_host_cycle_is_local_and_disconnect_cancels_retry);
     RUN_TEST(test_dictation_shortcuts_once_per_press);

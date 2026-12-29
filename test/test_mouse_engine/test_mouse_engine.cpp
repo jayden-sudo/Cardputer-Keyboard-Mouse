@@ -33,7 +33,7 @@ long totalDx(MouseEngine& e, float tx, int n) {
     for (int i = 0; i < n; ++i) {
         e.feedAccel({tx, 0, tz}, kDtUs);
         int8_t dx = 0, dy = 0;
-        e.takeDelta(dx, dy);
+        e.takeDelta(dx, dy, kDtUs);
         sum += dx;
     }
     return sum;
@@ -45,7 +45,7 @@ long totalDy(MouseEngine& e, float ty, int n) {
     for (int i = 0; i < n; ++i) {
         e.feedAccel({0, ty, tz}, kDtUs);
         int8_t dx = 0, dy = 0;
-        e.takeDelta(dx, dy);
+        e.takeDelta(dx, dy, kDtUs);
         sum += dy;
     }
     return sum;
@@ -57,7 +57,7 @@ void sumDeltas(MouseEngine& e, float x, float y, float z, int n, long& sdx, long
     for (int i = 0; i < n; ++i) {
         e.feedAccel({x, y, z}, kDtUs);
         int8_t dx = 0, dy = 0;
-        e.takeDelta(dx, dy);
+        e.takeDelta(dx, dy, kDtUs);
         sdx += dx;
         sdy += dy;
     }
@@ -140,13 +140,42 @@ void test_fraction_accumulates() {
 
 void test_delta_clamped_to_127() {
     MouseEngine e;
-    e.configure(MouseTuning{});
+    MouseTuning t;
+    t.maxSpeedPxS = 10000;
+    e.configure(t);
     calibrate(e);
-    // Strong tilt with long sample gaps overflows the accumulator.
-    for (int i = 0; i < 100; ++i) e.feedAccel({0.9f, 0, 0.436f}, 20000);
+    e.feedAccel({0.9f, 0, 0.436f}, kDtUs);
     int8_t dx = 0, dy = 0;
-    e.takeDelta(dx, dy);
-    TEST_ASSERT_TRUE(dx == 127 || dx == -127);
+    e.takeDelta(dx, dy, 16000);
+    TEST_ASSERT_EQUAL_INT8(-127, dx);
+    e.feedAccel({0, 0, 1}, kDtUs);
+    e.takeDelta(dx, dy, kDtUs);
+    TEST_ASSERT_EQUAL(0, dx);
+}
+
+void test_velocity_expires_and_stops_on_invalid_samples_or_stalls() {
+    MouseEngine e;
+    calibrate(e);
+    int8_t dx, dy;
+    const AccelSample tilt{0.4f, 0, 0.92f};
+    e.feedAccel(tilt, kDtUs);
+    e.takeDelta(dx, dy, 4000);
+    TEST_ASSERT_LESS_THAN(0, dx);
+    e.takeDelta(dx, dy, 4000);
+    TEST_ASSERT_LESS_THAN(0, dx);
+    e.takeDelta(dx, dy, 16000);
+    TEST_ASSERT_EQUAL(0, dx);
+    e.feedAccel(tilt, kDtUs);
+    e.feedAccel({0, 0, 0}, kDtUs);
+    e.takeDelta(dx, dy, 4000);
+    TEST_ASSERT_EQUAL(0, dx);
+    e.feedAccel(tilt, kDtUs);
+    e.takeDelta(dx, dy, 60000);
+    TEST_ASSERT_EQUAL(0, dx);
+    e.feedAccel(tilt, kDtUs);
+    e.feedAccel({-tilt.x, 0, tilt.z}, kDtUs);
+    e.takeDelta(dx, dy, 4000);
+    TEST_ASSERT_GREATER_THAN(0, dx);
 }
 
 void test_sensitivity_levels_scale() {
@@ -167,12 +196,12 @@ void test_move_disabled_discards() {
     e.setMoveEnabled(false);
     for (int i = 0; i < 100; ++i) e.feedAccel({0.3f, 0, 0.954f}, kDtUs);
     int8_t dx = 0, dy = 0;
-    e.takeDelta(dx, dy);
+    e.takeDelta(dx, dy, kDtUs);
     TEST_ASSERT_EQUAL_INT8(0, dx);
     TEST_ASSERT_EQUAL_INT8(0, dy);
     // Re-enable: no jump from stale samples.
     e.setMoveEnabled(true);
-    e.takeDelta(dx, dy);
+    e.takeDelta(dx, dy, kDtUs);
     TEST_ASSERT_EQUAL_INT8(0, dx);
 }
 
@@ -184,7 +213,7 @@ void test_shake_samples_ignored() {
     for (int i = 0; i < 100; ++i) e.feedAccel({0, 0, 3.0f}, kDtUs);
     for (int i = 0; i < 100; ++i) e.feedAccel({0.3f, 0, 0.1f}, kDtUs);
     int8_t dx = 0, dy = 0;
-    e.takeDelta(dx, dy);
+    e.takeDelta(dx, dy, kDtUs);
     TEST_ASSERT_EQUAL_INT8(0, dx);
     TEST_ASSERT_EQUAL_INT8(0, dy);
 }
@@ -198,7 +227,7 @@ void test_engage_recenters_on_current_pose() {
     e.setMoveEnabled(true);
     feedConst(e, 0.3f, 0, 0.954f, 8);    // re-zero window at the tilted pose
     int8_t dx = 0, dy = 0;
-    e.takeDelta(dx, dy);
+    e.takeDelta(dx, dy, kDtUs);
     TEST_ASSERT_EQUAL_INT8(0, dx);       // no motion during the capture
     // Holding the engage pose: the cursor must not move by itself.
     TEST_ASSERT_EQUAL(0, totalDx(e, 0.3f, 400));
@@ -294,6 +323,7 @@ int main(int, char**) {
     RUN_TEST(test_speed_saturates_at_max_tilt);
     RUN_TEST(test_fraction_accumulates);
     RUN_TEST(test_delta_clamped_to_127);
+    RUN_TEST(test_velocity_expires_and_stops_on_invalid_samples_or_stalls);
     RUN_TEST(test_sensitivity_levels_scale);
     RUN_TEST(test_move_disabled_discards);
     RUN_TEST(test_shake_samples_ignored);

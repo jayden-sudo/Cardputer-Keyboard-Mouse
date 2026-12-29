@@ -482,6 +482,7 @@ void InputRouter::retryConsumer(uint16_t usage) {
 }
 
 InputRouter::Output InputRouter::collect(uint32_t nowMs) {
+    const uint32_t elapsedMs = nowMs - lastNow_;
     lastNow_ = nowMs;
     Output out;
     // Consumer Control has its own report. Always release, even on menu entry.
@@ -520,7 +521,7 @@ InputRouter::Output InputRouter::collect(uint32_t nowMs) {
             if (engine_ != nullptr) {
                 engine_->setMoveEnabled(moveEn);
                 int8_t gx = 0, gy = 0;
-                engine_->takeDelta(gx, gy);
+                engine_->takeDelta(gx, gy, elapsedMs * 1000u);
                 dx = gx;
                 dy = gy;
             }
