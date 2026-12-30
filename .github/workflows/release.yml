@@ -29,7 +29,7 @@ jobs:
       - name: Check firmware images
         run: |
           for edition in curated standard; do
-            prefix="release/Cardputer-Keyboard-Mouse-$edition"
+            prefix="release/CardPilot-$edition"
             test -s "$prefix-full.bin"
             test -s "$prefix-app.bin"
             esptool --chip esp32s3 image-info "$prefix-app.bin"
@@ -38,10 +38,11 @@ jobs:
         with:
           name: firmware
           path: |
-            release/Cardputer-Keyboard-Mouse-curated-full.bin
-            release/Cardputer-Keyboard-Mouse-curated-app.bin
-            release/Cardputer-Keyboard-Mouse-standard-full.bin
-            release/Cardputer-Keyboard-Mouse-standard-app.bin
+            release/LICENSE
+            release/CardPilot-curated-full.bin
+            release/CardPilot-curated-app.bin
+            release/CardPilot-standard-full.bin
+            release/CardPilot-standard-app.bin
           if-no-files-found: error
 
   publish:
@@ -61,4 +62,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            release/Cardputer-Keyboard-Mouse-{curated,standard}-{full,app}.bin
+            release/LICENSE release/CardPilot-{curated,standard}-{full,app}.bin

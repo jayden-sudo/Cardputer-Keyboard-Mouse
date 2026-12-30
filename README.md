@@ -1,4 +1,4 @@
-# Cardputer Keyboard & Mouse
+# CardPilot
 
 **English** | [简体中文](docs/README.zh-CN.md) | [繁體中文](docs/README.zh-TW.md) | [Italiano](docs/README.it.md) | [Français](docs/README.fr.md) | [Português](docs/README.pt.md)
 
@@ -21,7 +21,7 @@ phone or tablet — over **Bluetooth LE** or **USB-C**.
 ## Quick start
 
 1. **Flash the firmware** — see [Flashing](#flashing).
-2. **Bluetooth (default):** pair `Cardputer-Keyboard-Mouse` from your device's
+2. **Bluetooth (default):** pair `CardPilot` from your device's
    Bluetooth settings. No PIN needed.
 3. **Prefer USB?** Hold **BtnA** ~0.7 s to open the menu, pick *Transport → USB*
    (the device reboots), then connect a USB-C **data** cable.
@@ -120,6 +120,8 @@ Settings are stored in **`/kbmouse/settings.txt`** on the TF card (plain
 `key=value`, safe to hand-edit), with fallback to internal flash when no card
 is present.
 
+On upgrade, the default Bluetooth name changes to `CardPilot`. Custom names are preserved.
+
 The display starts in English (`language=en`) unless you have saved another language. Press **Enter** on **Language** to cycle through the six options. Closing the menu saves pending changes immediately. You can also set `language` to `zh-CN`, `zh-TW`, `fr`, `it` or `pt` in the settings file.
 
 ## Infrared remote
@@ -155,7 +157,7 @@ In Settings → **Fn+V dictation**, press Enter to select Windows (Win+H), Mac/C
 
 ### Pre-built images
 
-A pushed `vX.Y.Z` tag runs the native tests and publishes all four images to [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases) after a successful build. The Settings footer and About show the firmware version and edition. Local packages built with `make release` in a Git checkout show `dev-<revision>`. Direct PlatformIO builds default to `dev`. To build all four images locally, use an active Python 3.13 virtual environment, GNU Make and a C++17 compiler.
+A pushed `vX.Y.Z` tag runs the native tests and publishes all four images to [Releases](https://github.com/FelixJI/CardPilot/releases) after a successful build. The Settings footer and About show the firmware version and edition. Local packages built with `make release` in a Git checkout show `dev-<revision>`. Direct PlatformIO builds default to `dev`. To build all four images locally, use an active Python 3.13 virtual environment, GNU Make and a C++17 compiler.
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -167,13 +169,13 @@ builds all four distribution images into `release/`:
 
 | File | How to flash |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-curated-full.bin` | write at offset **0x0** with esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-standard-full.bin` | write at offset **0x0** with esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-curated-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
-| `Cardputer-Keyboard-Mouse-standard-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-curated-full.bin` | write at offset **0x0** with esptool / M5Burner |
+| `CardPilot-standard-full.bin` | write at offset **0x0** with esptool / M5Burner |
+| `CardPilot-curated-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-standard-app.bin` | copy to the TF card and install from [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/CardPilot-curated-full.bin
 ```
 
 ### Build from source (PlatformIO)
@@ -211,3 +213,7 @@ firmware never touches **G5** and never erases the whole NVS.
 - **Re-flashing always works:** the USB port stays a serial console in both
   transports — no boot-button dance needed. In USB transport the device is a
   composite `CDC + HID keyboard + HID mouse` and types in BIOS/UEFI.
+
+## Credits
+
+CardPilot is based on [Cardputer-Keyboard-Mouse](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse) by Jayden, released under the [MIT License](LICENSE). FelixJI maintains this fork.

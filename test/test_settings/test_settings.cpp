@@ -94,6 +94,19 @@ void test_language_and_legacy_settings() {
     TEST_ASSERT_EQUAL_UINT8(1, s.transport);
 }
 
+void test_legacy_ble_names() {
+    Settings s;
+    TEST_ASSERT_TRUE(s.fromText("ble_name=Cardputer-Keyboard-Mouse\r\nble_slot=2\n"));
+    TEST_ASSERT_EQUAL_STRING("CardPilot", s.bleName);
+    TEST_ASSERT_EQUAL_UINT8(2, s.bleSlot);
+    TEST_ASSERT_TRUE(s.fromText("ble_name=Cardputer-KBM"));
+    TEST_ASSERT_EQUAL_STRING("CardPilot KBM", s.bleName);
+    TEST_ASSERT_TRUE(s.fromText("ble_name=M5Cardputer HID"));
+    TEST_ASSERT_EQUAL_STRING("CardPilot HID", s.bleName);
+    TEST_ASSERT_TRUE(s.fromText("ble_name=Cardputer-KBM-Office"));
+    TEST_ASSERT_EQUAL_STRING("Cardputer-KBM-Office", s.bleName);
+}
+
 void test_brightness_range() {
     Settings s;
     TEST_ASSERT_EQUAL_UINT8(80, s.brightness);  // default
@@ -121,7 +134,7 @@ void test_garbage_input() {
     TEST_ASSERT_EQUAL_UINT8(0, s.transport);
     TEST_ASSERT_EQUAL_UINT8(2, s.inputMode);
     TEST_ASSERT_EQUAL_UINT8(3, s.sensLevel);
-    TEST_ASSERT_EQUAL_STRING("Cardputer-Keyboard-Mouse", s.bleName);
+    TEST_ASSERT_EQUAL_STRING("CardPilot", s.bleName);
 
     TEST_ASSERT_FALSE(s.fromText(""));
     TEST_ASSERT_FALSE(s.fromText(nullptr));
@@ -150,7 +163,7 @@ void test_bad_values_fall_back_to_defaults() {
     TEST_ASSERT_EQUAL_UINT8(2, s.clutchMode);
     TEST_ASSERT_EQUAL_UINT8(0, s.bleSlot);
     TEST_ASSERT_EQUAL_UINT8(0, s.orientation);
-    TEST_ASSERT_EQUAL_STRING("Cardputer-Keyboard-Mouse", s.bleName);
+    TEST_ASSERT_EQUAL_STRING("CardPilot", s.bleName);
 }
 
 void test_version_field_tolerant() {
@@ -173,7 +186,7 @@ void test_name_too_long_rejected() {
     for (int i = 0; i < 40; ++i) strcat(line, "x");
     strcat(line, "\n");
     s.fromText(line);
-    TEST_ASSERT_EQUAL_STRING("Cardputer-Keyboard-Mouse", s.bleName);
+    TEST_ASSERT_EQUAL_STRING("CardPilot", s.bleName);
 }
 
 } // namespace
@@ -184,6 +197,7 @@ int main(int, char**) {
     RUN_TEST(test_dictation_legacy_range_and_capacity);
     RUN_TEST(test_brightness_range);
     RUN_TEST(test_language_and_legacy_settings);
+    RUN_TEST(test_legacy_ble_names);
     RUN_TEST(test_tiny_buffer_returns_zero);
     RUN_TEST(test_garbage_input);
     RUN_TEST(test_unknown_keys_ignored);

@@ -29,10 +29,7 @@ constexpr const char* kFirmwareVersion = STRINGIFY(CARDPUTER_VERSION);
 constexpr const char* kFirmwareVersion = "dev";
 #endif
 
-// Device name presets (free-text editing is out of scope for v1; the TF-card
-// file can hold any name).
-const char* kNamePresets[] = {"Cardputer-Keyboard-Mouse", "Cardputer-KBM", "M5Cardputer HID"};
-constexpr uint8_t kNamePresetCount = 3;
+constexpr uint8_t kNamePresetCount = std::size(kNamePresets);
 
 // Keep the suffix visible so that split remotes and similar model names can
 // be distinguished. File names may contain multi-byte UTF-8 characters.
@@ -445,7 +442,7 @@ void Menu::draw(IDisplay& d) {
         d.drawText(8, 112, usb ? ui::back(lang) : ui::confirm(lang), kText, 1);
     } else if (view_ == View::About) {
         d.drawText(8, 12, ui::items[ItAbout](lang), kText, 2);
-        d.drawText(8, 46, "Cardputer-Keyboard-Mouse", kText, 1);
+        d.drawText(8, 46, CARDPILOT_NAME, kText, 1);
         drawVersion(66);
         snprintf(buf, sizeof(buf), "%s  %s", ui::storage(lang), host_.backendName());
         d.drawText(8, 83, buf, kDim, 1);

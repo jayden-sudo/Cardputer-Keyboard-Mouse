@@ -1,4 +1,4 @@
-# Cardputer Keyboard & Mouse
+# CardPilot
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Italiano](README.it.md) | [Français](README.fr.md) | **Português**
 
@@ -20,7 +20,7 @@ computador, celular ou tablet — via **Bluetooth LE** ou **USB-C**.
 ## Início rápido
 
 1. **Grave o firmware** — veja [Gravação](#gravação).
-2. **Bluetooth (padrão):** pareie `Cardputer-Keyboard-Mouse` nas configurações
+2. **Bluetooth (padrão):** pareie `CardPilot` nas configurações
    Bluetooth do seu dispositivo. Não precisa de PIN.
 3. **Prefere USB?** Segure **BtnA** por ~0,7 s para abrir o menu, escolha
    *Transport → USB* (o dispositivo reinicia) e conecte um cabo USB-C de **dados**.
@@ -120,6 +120,8 @@ As configurações ficam em **`/kbmouse/settings.txt`** no cartão TF (formato
 `key=value` simples, seguro para editar à mão), com fallback para a flash interna
 quando não há cartão.
 
+Após a atualização, o nome Bluetooth padrão passa a ser `CardPilot`. Os nomes personalizados são mantidos.
+
 Padrão `language=en`. Outros valores `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
 
 ## Controle IR
@@ -138,7 +140,7 @@ O perfil Android envia a tecla de ditado (Android 16 e método de entrada compat
 
 ### Imagens pré-compiladas
 
-O envio de uma tag `vX.Y.Z` inicia os testes nativos e a compilação. Se ambos passarem, as quatro imagens serão publicadas em [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). O rodapé dos ajustes e a tela Sobre exibem a versão e a edição. Em um repositório Git, `make release` mostra `dev-<revisão>`. Para compilar localmente, ative um ambiente virtual Python 3.13 e instale o GNU Make e um compilador C++17.
+O envio de uma tag `vX.Y.Z` inicia os testes nativos e a compilação. Se ambos passarem, as quatro imagens serão publicadas em [Releases](https://github.com/FelixJI/CardPilot/releases). O rodapé dos ajustes e a tela Sobre exibem a versão e a edição. Em um repositório Git, `make release` mostra `dev-<revisão>`. Para compilar localmente, ative um ambiente virtual Python 3.13 e instale o GNU Make e um compilador C++17.
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -150,13 +152,13 @@ compila as quatro imagens de distribuição em `release/`:
 
 | Arquivo | Como gravar |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-curated-full.bin` | gravar no offset **0x0** com esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-standard-full.bin` | gravar no offset **0x0** com esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-curated-app.bin` | copiar para o cartão TF e instalar pelo [M5Launcher](https://bmorcelli.github.io/Launcher/) |
-| `Cardputer-Keyboard-Mouse-standard-app.bin` | copiar para o cartão TF e instalar pelo [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-curated-full.bin` | gravar no offset **0x0** com esptool / M5Burner |
+| `CardPilot-standard-full.bin` | gravar no offset **0x0** com esptool / M5Burner |
+| `CardPilot-curated-app.bin` | copiar para o cartão TF e instalar pelo [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-standard-app.bin` | copiar para o cartão TF e instalar pelo [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/CardPilot-curated-full.bin
 ```
 
 ### Compilar do código-fonte (PlatformIO)
@@ -194,3 +196,7 @@ depois. Este firmware nunca toca no **G5** e nunca apaga a NVS inteira.
 - **Regravar sempre funciona:** a porta USB continua sendo um console serial nos
   dois transportes — sem malabarismo com o botão de boot. No transporte USB o
   dispositivo é um composto `CDC + HID keyboard + HID mouse` e digita na BIOS/UEFI.
+
+## Agradecimentos
+
+O CardPilot é baseado no projeto [Cardputer-Keyboard-Mouse](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse) de Jayden, publicado sob a [licença MIT](../LICENSE). FelixJI mantém esta versão.

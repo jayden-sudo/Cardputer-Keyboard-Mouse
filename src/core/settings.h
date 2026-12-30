@@ -6,6 +6,11 @@
 enum class Language : uint8_t { English, Simplified, Traditional, French, Italian, Portuguese, Count };
 const char* languageCode(Language language);
 
+#define CARDPILOT_NAME "CardPilot"
+inline constexpr const char* kNamePresets[] = {
+    CARDPILOT_NAME, CARDPILOT_NAME " KBM", CARDPILOT_NAME " HID"
+};
+
 // Persisted user settings (guide §5.6). Plain "key=value\n" text so users can
 // hand-edit the file on the TF card; no JSON library in core.
 struct Settings {
@@ -22,7 +27,7 @@ struct Settings {
     uint8_t bleVoice[3]  = {};  // Auto mode, chosen with Fn+C per BLE slot
     uint8_t usbMic       = 0;   // opt-in USB Audio capture while holding Fn+V
     Language language    = Language::English;
-    char    bleName[32]  = "Cardputer-Keyboard-Mouse";
+    char    bleName[32]  = CARDPILOT_NAME;
 
     // Serialize as key=value lines. Returns bytes written (excluding the NUL
     // terminator), or 0 if cap is too small.

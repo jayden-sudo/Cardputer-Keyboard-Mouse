@@ -1,4 +1,4 @@
-# Cardputer Keyboard & Mouse
+# CardPilot
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | **Italiano** | [Français](README.fr.md) | [Português](README.pt.md)
 
@@ -20,7 +20,7 @@ telefono o tablet — via **Bluetooth LE** o **USB-C**.
 ## Avvio rapido
 
 1. **Flasha il firmware** — vedi [Flash](#flash).
-2. **Bluetooth (default):** associa `Cardputer-Keyboard-Mouse` dalle impostazioni
+2. **Bluetooth (default):** associa `CardPilot` dalle impostazioni
    Bluetooth del tuo dispositivo. Nessun PIN richiesto.
 3. **Preferisci l'USB?** Tieni premuto **BtnA** per ~0,7 s per aprire il menu, scegli
    *Transport → USB* (il dispositivo si riavvia), poi collega un cavo USB-C **dati**.
@@ -119,6 +119,8 @@ Le impostazioni sono salvate in **`/kbmouse/settings.txt`** sulla scheda TF (sem
 `key=value`, modificabile a mano senza rischi), con fallback sulla flash interna quando
 la scheda non è presente.
 
+Dopo l’aggiornamento, il nome Bluetooth predefinito diventa `CardPilot`. I nomi personalizzati vengono mantenuti.
+
 Valore predefinito `language=en`. Altri valori `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
 
 ## Telecomando IR
@@ -137,7 +139,7 @@ Il profilo Android invia il tasto Dettatura (Android 16 e metodo di inserimento 
 
 ### Immagini pre-compilate
 
-Un tag `vX.Y.Z` avvia i test nativi e la compilazione. Se entrambi riescono, le quattro immagini vengono pubblicate in [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). La versione e l’edizione appaiono in fondo alle impostazioni e nella schermata Informazioni. In un repository Git, `make release` mostra `dev-<revisione>`. Per compilare in locale, attiva un ambiente virtuale Python 3.13 e installa GNU Make e un compilatore C++17.
+Un tag `vX.Y.Z` avvia i test nativi e la compilazione. Se entrambi riescono, le quattro immagini vengono pubblicate in [Releases](https://github.com/FelixJI/CardPilot/releases). La versione e l’edizione appaiono in fondo alle impostazioni e nella schermata Informazioni. In un repository Git, `make release` mostra `dev-<revisione>`. Per compilare in locale, attiva un ambiente virtuale Python 3.13 e installa GNU Make e un compilatore C++17.
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -149,13 +151,13 @@ compila le quattro immagini di distribuzione in `release/`:
 
 | File | Come flasharla |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-curated-full.bin` | da scrivere all'offset **0x0** con esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-standard-full.bin` | da scrivere all'offset **0x0** con esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-curated-app.bin` | da copiare sulla scheda TF e installare da [M5Launcher](https://bmorcelli.github.io/Launcher/) |
-| `Cardputer-Keyboard-Mouse-standard-app.bin` | da copiare sulla scheda TF e installare da [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-curated-full.bin` | da scrivere all'offset **0x0** con esptool / M5Burner |
+| `CardPilot-standard-full.bin` | da scrivere all'offset **0x0** con esptool / M5Burner |
+| `CardPilot-curated-app.bin` | da copiare sulla scheda TF e installare da [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-standard-app.bin` | da copiare sulla scheda TF e installare da [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/CardPilot-curated-full.bin
 ```
 
 ### Compilazione dai sorgenti (PlatformIO)
@@ -193,3 +195,7 @@ l'associazione in seguito. Questo firmware non tocca mai **G5** e non cancella m
 - **Il re-flash funziona sempre:** la porta USB resta una console seriale in entrambi
   i transport — nessuna manovra col pulsante di boot. In transport USB il dispositivo è
   un composito `CDC + HID keyboard + HID mouse` e scrive nel BIOS/UEFI.
+
+## Ringraziamenti
+
+CardPilot si basa su [Cardputer-Keyboard-Mouse](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse), pubblicato da Jayden con [licenza MIT](../LICENSE). FelixJI cura lo sviluppo di questa versione.

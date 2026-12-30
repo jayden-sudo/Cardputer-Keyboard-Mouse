@@ -1,4 +1,4 @@
-# Cardputer 鍵盤滑鼠
+# CardPilot
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | **繁體中文** | [Italiano](README.it.md) | [Français](README.fr.md) | [Português](README.pt.md)
 
@@ -19,7 +19,7 @@
 ## 快速上手
 
 1. **燒錄韌體** — 參見[燒錄](#燒錄)。
-2. **藍牙(預設):**在裝置的藍牙設定中配對 `Cardputer-Keyboard-Mouse`,
+2. **藍牙(預設):**在裝置的藍牙設定中配對 `CardPilot`,
    無需 PIN 碼。
 3. **想用 USB?**長按 **BtnA** 約 0.7 秒開啟選單,選擇 *Transport → USB*
    (裝置會重新啟動),再接上 USB-C **資料**線。
@@ -117,6 +117,8 @@
 設定儲存在 TF 卡的 **`/kbmouse/settings.txt`**(純文字 `key=value`,
 可放心手動編輯);未插卡時退回使用內部 flash。
 
+升級後，預設藍牙名稱會改為 `CardPilot`，自訂名稱保持不變。
+
 預設值為 `language=en`，也可將 `en` 改為 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
 
 ## 紅外線遙控
@@ -135,7 +137,7 @@ Android 選項會送出聽寫鍵，需 Android 16 及相容的輸入法。若要
 
 ### 預先建置的映像
 
-推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將四個映像檔發佈至 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。設定頁底部和「關於」顯示韌體版本及碼庫版本。在 Git 儲存庫中執行 `make release` 會顯示 `dev-<短提交號>`，直接執行 PlatformIO 預設顯示 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
+推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將四個映像檔發佈至 [Releases](https://github.com/FelixJI/CardPilot/releases)。設定頁底部和「關於」顯示韌體版本及碼庫版本。在 Git 儲存庫中執行 `make release` 會顯示 `dev-<短提交號>`，直接執行 PlatformIO 預設顯示 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -147,13 +149,13 @@ make release
 
 | 檔案 | 燒錄方式 |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-curated-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
-| `Cardputer-Keyboard-Mouse-standard-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
-| `Cardputer-Keyboard-Mouse-curated-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
-| `Cardputer-Keyboard-Mouse-standard-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
+| `CardPilot-curated-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
+| `CardPilot-standard-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
+| `CardPilot-curated-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
+| `CardPilot-standard-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/CardPilot-curated-full.bin
 ```
 
 ### 從原始碼建置(PlatformIO)
@@ -188,3 +190,7 @@ pio test -e native                  # unit tests (no hardware needed)
 - **重新燒錄永遠可行:**兩種傳輸模式下 USB 連接埠都保持為序列主控台 —
   不需要按開機鍵的流程。USB 傳輸模式下,裝置是
   `CDC + HID keyboard + HID mouse` 複合裝置,在 BIOS/UEFI 中也能輸入。
+
+## 致謝
+
+感謝 Jayden 以 [MIT 授權條款](../LICENSE) 開放 [Cardputer-Keyboard-Mouse](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse) 的原始碼。CardPilot 在此基礎上開發，由 FelixJI 維護。

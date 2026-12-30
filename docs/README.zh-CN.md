@@ -1,4 +1,4 @@
-# Cardputer 键盘鼠标
+# CardPilot
 
 [English](../README.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [Italiano](README.it.md) | [Français](README.fr.md) | [Português](README.pt.md)
 
@@ -19,7 +19,7 @@
 ## 快速上手
 
 1. **烧录固件** — 见[烧录](#烧录)。
-2. **蓝牙(默认):** 在你的设备蓝牙设置中配对 `Cardputer-Keyboard-Mouse`,无需 PIN。
+2. **蓝牙(默认):** 在你的设备蓝牙设置中配对 `CardPilot`,无需 PIN。
 3. **想用 USB?** 长按 **BtnA** 约 0.7 秒打开菜单,选择 *Transport → USB*(设备会重启),然后接上一根 USB-C **数据**线。
 4. 开始打字。按 **Fn+Space** 切换输入模式:**键盘 → 鼠标 → 键盘+鼠标**。
 
@@ -109,6 +109,8 @@
 
 设置保存在 TF 卡的 **`/kbmouse/settings.txt`**(纯文本 `key=value`,可放心手动编辑);未插卡时退回内部 flash 存储。
 
+升级后，默认蓝牙名称会改为 `CardPilot`，自定义名称保持不变。
+
 首次启动默认显示英语（`language=en`）。在 **Language（语言）** 上按 **Enter** 循环切换，退出菜单时立即保存尚未写入的设置。下次启动会恢复已保存的语言。也可在配置文件中将 `en` 改为 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
 
 ## 红外遥控
@@ -163,7 +165,7 @@ USB 麦克风和听写快捷键可独立设置。如果输入法不响应听写�
 
 ### 预编译镜像
 
-推送 `vX.Y.Z` 格式的标签后，工作流会运行本机测试，构建成功后将四个镜像发布到 [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases)。设置页底部和「关于」会显示固件版本和码库版本。在 Git 仓库中用 `make release` 打包时显示 `dev-<短提交号>`，直接运行 PlatformIO 默认显示 `dev`。如需自行打包，请激活 Python 3.13 虚拟环境，并准备 GNU Make 和 C++17 编译器。
+推送 `vX.Y.Z` 格式的标签后，工作流会运行本机测试，构建成功后将四个镜像发布到 [Releases](https://github.com/FelixJI/CardPilot/releases)。设置页底部和「关于」会显示固件版本和码库版本。在 Git 仓库中用 `make release` 打包时显示 `dev-<短提交号>`，直接运行 PlatformIO 默认显示 `dev`。如需自行打包，请激活 Python 3.13 虚拟环境，并准备 GNU Make 和 C++17 编译器。
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -175,13 +177,13 @@ make release
 
 | 文件 | 烧录方式 |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-curated-full.bin` | 用 esptool / M5Burner 写入偏移 **0x0** |
-| `Cardputer-Keyboard-Mouse-standard-full.bin` | 用 esptool / M5Burner 写入偏移 **0x0** |
-| `Cardputer-Keyboard-Mouse-curated-app.bin` | 拷贝到 TF 卡,通过 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安装 |
-| `Cardputer-Keyboard-Mouse-standard-app.bin` | 拷贝到 TF 卡,通过 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安装 |
+| `CardPilot-curated-full.bin` | 用 esptool / M5Burner 写入偏移 **0x0** |
+| `CardPilot-standard-full.bin` | 用 esptool / M5Burner 写入偏移 **0x0** |
+| `CardPilot-curated-app.bin` | 拷贝到 TF 卡,通过 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安装 |
+| `CardPilot-standard-app.bin` | 拷贝到 TF 卡,通过 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安装 |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/CardPilot-curated-full.bin
 ```
 
 ### 从源码编译(PlatformIO)
@@ -206,3 +208,7 @@ pio test -e native                  # 单元测试(无需硬件)
 - **检测不到运动传感器?** 固件会自动切换到方向键光标,并在屏幕上提示。
 - **你的硬件上倾斜方向反了?** 调整 `src/core/mouse_engine.h` 中的 `rollSign` / `pitchSign`。
 - **重新烧录永远可行:** 无论哪种传输模式,USB 端口都保持为串口控制台 — 不需要按住启动键的操作。在 USB 传输模式下,设备是 `CDC + HID 键盘 + HID 鼠标` 复合设备,在 BIOS/UEFI 中也能输入。
+
+## 致谢
+
+感谢 Jayden 以 [MIT 许可证](../LICENSE) 开源 [Cardputer-Keyboard-Mouse](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse)。CardPilot 在此基础上开发，由 FelixJI 维护。

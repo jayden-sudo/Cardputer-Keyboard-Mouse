@@ -98,6 +98,7 @@ void test_settings_version_stays_visible_and_matches_about() {
     TEST_ASSERT_TRUE(screen.contains(line.c_str()));
     menu.handleKey(keyid::Enter);
     menu.draw(screen);
+    TEST_ASSERT_TRUE(screen.contains("CardPilot"));
     TEST_ASSERT_TRUE(screen.contains(line.c_str()));
 }
 

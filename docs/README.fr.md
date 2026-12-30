@@ -1,4 +1,4 @@
-# Cardputer Keyboard & Mouse
+# CardPilot
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Italiano](README.it.md) | **Français** | [Português](README.pt.md)
 
@@ -20,7 +20,7 @@ ordinateur, téléphone ou tablette — via **Bluetooth LE** ou **USB-C**.
 ## Démarrage rapide
 
 1. **Flashez le firmware** — voir [Flash](#flash).
-2. **Bluetooth (par défaut) :** appairez `Cardputer-Keyboard-Mouse` depuis les réglages
+2. **Bluetooth (par défaut) :** appairez `CardPilot` depuis les réglages
    Bluetooth de votre appareil. Aucun code PIN requis.
 3. **Vous préférez l'USB ?** Maintenez **BtnA** ~0,7 s pour ouvrir le menu, choisissez
    *Transport → USB* (l'appareil redémarre), puis branchez un câble USB-C **data**.
@@ -121,6 +121,8 @@ Les réglages sont stockés dans **`/kbmouse/settings.txt`** sur la carte TF (fo
 `key=value`, modifiable à la main sans risque), avec repli sur la flash interne en
 l'absence de carte.
 
+Après la mise à jour, le nom Bluetooth par défaut devient `CardPilot`. Les noms personnalisés sont conservés.
+
 Par défaut, `language=en`. Autres valeurs `zh-CN`, `zh-TW`, `fr`, `it`, `pt`.
 
 ## Télécommande IR
@@ -139,7 +141,7 @@ Le profil Android envoie la touche Dictée (Android 16 et méthode de saisie com
 
 ### Images précompilées
 
-Un tag `vX.Y.Z` lance les tests natifs puis la compilation. En cas de succès, les quatre images sont publiées dans [Releases](https://github.com/FelixJI/Cardputer-Keyboard-Mouse/releases). Le bas des réglages et la page À propos indiquent la version et l’édition. Dans un dépôt Git, `make release` affiche `dev-<révision>`. Pour compiler en local, activez un environnement virtuel Python 3.13 et installez GNU Make et un compilateur C++17.
+Un tag `vX.Y.Z` lance les tests natifs puis la compilation. En cas de succès, les quatre images sont publiées dans [Releases](https://github.com/FelixJI/CardPilot/releases). Le bas des réglages et la page À propos indiquent la version et l’édition. Dans un dépôt Git, `make release` affiche `dev-<révision>`. Pour compiler en local, activez un environnement virtuel Python 3.13 et installez GNU Make et un compilateur C++17.
 
 ```bash
 python -m pip install -r requirements-build.txt
@@ -151,13 +153,13 @@ compile les quatre images de distribution dans `release/` :
 
 | Fichier | Comment flasher |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-curated-full.bin` | à écrire à l'offset **0x0** avec esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-standard-full.bin` | à écrire à l'offset **0x0** avec esptool / M5Burner |
-| `Cardputer-Keyboard-Mouse-curated-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
-| `Cardputer-Keyboard-Mouse-standard-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-curated-full.bin` | à écrire à l'offset **0x0** avec esptool / M5Burner |
+| `CardPilot-standard-full.bin` | à écrire à l'offset **0x0** avec esptool / M5Burner |
+| `CardPilot-curated-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
+| `CardPilot-standard-app.bin` | à copier sur la carte TF et à installer depuis [M5Launcher](https://bmorcelli.github.io/Launcher/) |
 
 ```bash
-esptool --chip esp32s3 write-flash 0x0 release/Cardputer-Keyboard-Mouse-curated-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/CardPilot-curated-full.bin
 ```
 
 ### Compilation depuis les sources (PlatformIO)
@@ -199,3 +201,7 @@ entière.
   deux transports — aucune manipulation du bouton de boot nécessaire. En transport USB,
   l'appareil est un composite `CDC + HID keyboard + HID mouse` et tape dans le
   BIOS/UEFI.
+
+## Remerciements
+
+CardPilot est basé sur [Cardputer-Keyboard-Mouse](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse), publié par Jayden sous [licence MIT](../LICENSE). FelixJI assure la maintenance de cette version.

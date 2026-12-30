@@ -44,6 +44,4 @@ private:
 
     void (*ledCb_)(uint8_t, void*) = nullptr;
     void* ledCtx_ = nullptr;
-
-    char name_[32] = "Cardputer-Keyboard-Mouse";
 };

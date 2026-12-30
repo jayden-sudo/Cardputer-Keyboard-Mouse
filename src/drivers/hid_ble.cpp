@@ -3,8 +3,6 @@
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
 
-#include <cstdio>
-
 namespace {
 
 // HID report map: keyboard id=1 boot layout + LEDs,
@@ -83,9 +81,7 @@ BleLedCallbacks    g_ledCbs;
 void BleHidTransport::begin(const Settings& s) {
     g_self = this;
     slot_ = s.bleSlot <= 2 ? s.bleSlot : 0;
-    snprintf(name_, sizeof(name_), "%s", s.bleName);
-
-    NimBLEDevice::init(name_);
+    NimBLEDevice::init(s.bleName);
     // Just Works bonding with Secure Connections (iOS-friendly, D13).
     NimBLEDevice::setSecurityAuth(true /*bond*/, false /*mitm*/, true /*sc*/);
 
@@ -116,7 +112,7 @@ void BleHidTransport::begin(const Settings& s) {
     adv->enableScanResponse(true);
     adv->setAppearance(kAppearanceKeyboard);
     adv->addServiceUUID(hid_->getHidService()->getUUID());
-    adv->setName(name_);
+    adv->setName(s.bleName);
     poll();
 }
 

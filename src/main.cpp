@@ -1,4 +1,4 @@
-// Cardputer-Keyboard-Mouse — assembly root and main loop (guide §9).
+// CardPilot — assembly root and main loop (guide §9).
 // Single cooperative task: ALL I2C access (keyboard / IMU / battery) happens
 // here; transport callbacks only set flags (shared-bus rule, reference §12.2).
 #include <M5Cardputer.h>
@@ -234,7 +234,7 @@ void setup() {
     batteryPct = M5Cardputer.Power.getBatteryLevel();
     lastActivityMs = millis();
     uiTick();
-    log_i("Cardputer-Keyboard-Mouse up, transport=%s, IMU=%d, settings=%s",
+    log_i(CARDPILOT_NAME " up, transport=%s, IMU=%d, settings=%s",
           settings.transport == 1 ? "USB" : "BLE", imuOk ? 1 : 0, store.backendName());
 }
 

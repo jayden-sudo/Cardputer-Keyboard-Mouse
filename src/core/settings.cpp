@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace {
 
@@ -137,6 +138,15 @@ bool Settings::fromText(const char* buf) {
 
         if (lineEnd == nullptr) break;
         p = lineEnd + 1;
+    }
+    // Both SD and NVS store the selected preset as text. Preserve custom names.
+    constexpr const char* legacy[] = {"Cardputer-Keyboard-Mouse", "Cardputer-KBM", "M5Cardputer HID"};
+    static_assert(std::size(legacy) == std::size(kNamePresets));
+    for (size_t i = 0; i < std::size(legacy); ++i) {
+        if (strcmp(bleName, legacy[i]) == 0) {
+            snprintf(bleName, sizeof(bleName), "%s", kNamePresets[i]);
+            break;
+        }
     }
     return any;
 }

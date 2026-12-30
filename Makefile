@@ -1,10 +1,10 @@
-# Release helper for Cardputer-Keyboard-Mouse.
+# Release helper for CardPilot.
 #
 # Each edition has an app-only image for M5Launcher and a full image for 0x0.
 #
 # Requires PlatformIO (the pio CLI, or the default ~/.platformio install).
 
-PROJECT     := Cardputer-Keyboard-Mouse
+PROJECT     := CardPilot
 ENV         := cardputer-adv
 PLATFORMIO_BUILD_DIR ?= .pio/build
 RELEASE_DIR := release
@@ -45,6 +45,7 @@ release: build
 	mkdir -p "$(RELEASE_DIR)"
 	$(call package,curated,$(ENV))
 	$(call package,standard,$(ENV)-standard)
+	cp LICENSE "$(RELEASE_DIR)/LICENSE"
 
 test:
 	"$(PIO)" test -e native
