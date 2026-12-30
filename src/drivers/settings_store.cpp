@@ -23,6 +23,21 @@ void SettingsStore::begin() {
     }
 }
 
+// The bookmark survives without a card. Only allow paths inside the built-in library.
+bool SettingsStore::saveFavorite(const char* path) {
+    Preferences p;
+    if (strncmp(path, "/IR/", 4) != 0 || !p.begin(kNvsNs, false)) return false;
+    const size_t n = strlen(path) + 1;
+    return p.putBytes("irFavorite", path, n) == n;
+}
+
+bool SettingsStore::readFavorite(char* path, size_t size) {
+    Preferences p;
+    if (!p.begin(kNvsNs, true)) return false;
+    const size_t n = p.getBytes("irFavorite", path, size);
+    return n > 5 && n <= size && path[n - 1] == '\0' && strncmp(path, "/IR/", 4) == 0;
+}
+
 bool SettingsStore::load(Settings& s) {
     char buf[kBufSize] = {0};
 

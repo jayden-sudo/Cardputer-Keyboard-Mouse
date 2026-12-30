@@ -1,4 +1,5 @@
 #include "status_bar.h"
+#include "translations.h"
 
 #include <cstdio>
 
@@ -23,6 +24,8 @@ void StatusBar::draw(IDisplay& d) {
     dirty_ = false;
 
     const Model& m = model_;
+    const auto lang = m.language;
+    d.setLanguage(lang);
     d.clear(kBg);
     d.fillRect(0, 0, d.width(), 16, kBarBg);
 
@@ -50,42 +53,28 @@ void StatusBar::draw(IDisplay& d) {
         d.drawText(206, 4, buf, kText, 1);
     }
 
-    // Main area.
-    static const char* kModeTitle[3] = {"Keyboard", "Mouse", "Kbd + Mouse"};
-    d.drawText(8, 34, kModeTitle[m.mode <= 2 ? m.mode : 2], kText, 3);
+    d.drawText(8, 23, ui::modes[m.mode <= 2 ? m.mode : 2](lang), kText, 2);
 
-    int y = 68;
-    if (m.mode != 0) {  // cursor-related hints
-        if (m.imuFailed) {
-            d.drawText(8, y, "IMU unavailable: arrow-key cursor", kWarn, 1);
-            y += 14;
-        }
+    if (m.mode != 0) {
+        if (m.imuFailed) d.drawText(8, 52, ui::noImu(lang), kWarn, 1);
         if (m.arrowSource) {
-            if (m.mode == 1) {
-                d.drawText(8, y, "; , . / = move   j/k = L/R  u/n = wheel", kAccent, 1);
-            } else {
-                d.drawText(8, y, "Arrow cursor works in Mouse mode only", kDim, 1);
-            }
-            y += 14;
+            d.drawText(8, 72, m.mode == 1 ? ui::arrowHint(lang) : ui::mouseOnly(lang), kDim, 1);
         } else if (!m.calibrated) {
-            d.drawText(8, y, "CALIBRATING - keep the device still", kWarn, 1);
-            y += 14;
+            d.drawText(8, 52, ui::calibrate(lang), kWarn, 1);
         } else {
-            d.drawText(8, y, m.moveEnabled ? "cursor: MOVING" : "cursor: HOLD", m.moveEnabled ? kGood : kDim, 1);
-            y += 14;
-            if (m.mode == 1) {
-                d.drawText(8, y, ", . ; / m Enter = buttons  others = clutch", kDim, 1);
-                y += 14;
-            } else {
-                d.drawText(8, y, "Opt+,/. ; m = mouse  BtnA = click", kDim, 1);
-                y += 14;
-            }
+            d.drawText(8, 52, m.moveEnabled ? ui::moving(lang) : ui::held(lang), kAccent, 1);
+            d.drawText(8, 72, m.mode == 1 ? ui::buttons(lang) : ui::combo(lang), kDim, 1);
         }
     }
-
-    d.drawText(8, 108, "Fn+Space: mode    BtnA hold: menu", kDim, 1);
-    if (!m.usb && m.connState == 1) {
-        d.drawText(8, 122, "Pair from the host's Bluetooth list", kDim, 1);
+    d.drawText(8, 99, ui::controls(lang), kDim, 1);
+    if (m.micActive) d.drawText(8, 118, "MIC  USB", kWarn, 1);
+    else if (!m.usb && m.connState == 1) {
+        d.drawText(8, 118, ui::pair(lang), kDim, 1);
+    } else if (m.connState == 2 && m.mode != 1 && (m.voiceAuto || m.voiceProfile)) {
+        snprintf(buf, sizeof(buf), "Fn+V  %s%s%s", m.voiceDetected ? "Auto " : "",
+                 m.voiceProfile ? ui::voiceName(m.voiceProfile, lang) : "?",
+                 m.voiceAuto ? "   Fn+C OS" : "");
+        d.drawText(8, 118, buf, m.voiceProfile ? kAccent : kWarn, 1);
     }
     d.flush();
 }

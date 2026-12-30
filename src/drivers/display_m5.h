@@ -8,6 +8,7 @@
 class DisplayM5 : public IDisplay {
 public:
     void begin();
+    bool setFlipped(bool flipped);  // true if the UI needs repainting
 
     // Panel sleep + backlight off (power saving); wakePanel() restores both.
     // Not part of IDisplay: it is a power policy, not a drawing primitive.
@@ -20,6 +21,7 @@ public:
 
     int  width() const override { return w_; }
     int  height() const override { return h_; }
+    void setLanguage(Language language) override;
     void clear(uint16_t rgb565) override;
     void fillRect(int x, int y, int w, int h, uint16_t c) override;
     void drawText(int x, int y, const char* s, uint16_t c, uint8_t size) override;
@@ -33,5 +35,6 @@ private:
     M5Canvas    canvas_;
     LovyanGFX*  gfx_ = nullptr;
     bool        useSprite_ = false;
+    bool        flipped_ = false;
     int         w_ = 240, h_ = 135;
 };

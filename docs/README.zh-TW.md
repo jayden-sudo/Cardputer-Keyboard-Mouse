@@ -1,4 +1,4 @@
-# Cardputer 鍵盤滑鼠
+# CardPilot
 
 [English](../README.md) | [简体中文](README.zh-CN.md) | **繁體中文** | [Italiano](README.it.md) | [Français](README.fr.md) | [Português](README.pt.md)
 
@@ -19,7 +19,7 @@
 ## 快速上手
 
 1. **燒錄韌體** — 參見[燒錄](#燒錄)。
-2. **藍牙(預設):**在裝置的藍牙設定中配對 `Cardputer-Keyboard-Mouse`,
+2. **藍牙(預設):**在裝置的藍牙設定中配對 `CardPilot`,
    無需 PIN 碼。
 3. **想用 USB?**長按 **BtnA** 約 0.7 秒開啟選單,選擇 *Transport → USB*
    (裝置會重新啟動),再接上 USB-C **資料**線。
@@ -98,43 +98,71 @@
 
 | 項目 | 作用 |
 | :-- | :-- |
-| **Transport** | BLE / USB(儲存後重新啟動) |
-| **BLE host slot** | 1 / 2 / 3 — 每個插槽是獨立的藍牙身分 |
-| **Clear pairing** | 清除**全部 3 個插槽**的配對 — 記得也要在主機端移除本裝置 |
-| **Sensitivity** | 傾斜游標速度,1–5 |
-| **Clutch mode** | 預設 / 按住才移動 / 按住即凍結 / 常開 |
-| **Cursor source** | 傾斜 / 方向鍵 |
-| **Recalibrate tilt** | 以偏好的持握姿勢靜置約 1 秒 |
-| **Brightness** | 螢幕亮度,20%-100%,間距 20%(預設 80%) |
-| **Device name** | 循環切換預設名稱(自訂名稱:直接編輯設定檔) |
-| **About** | 版本 + 設定儲存後端 |
+| **連線方式** | BLE / USB(儲存後重新啟動) |
+| **語言** | 按 Enter 循環切換介面語言，自動儲存。鍵盤仍使用美式配置。 |
+| **藍牙插槽** | 按 Enter 循環切換 1 → 2 → 3 → 1，每個插槽有獨立的藍牙身分。在 USB 模式下可預選下次使用藍牙時的插槽。 |
+| **清除配對** (BLE) | 清除**全部 3 個插槽**的配對 — 記得也要在主機端移除本裝置 |
+| **紅外線遙控** | 使用內建發射器控制家電，按 Tab 瀏覽 TF 卡上的 `/infrared/` |
+| **Fn+V 主機聽寫** | 選擇主機聽寫快捷鍵 |
+| **USB 麥克風** | 按住 Fn+V 使用 Cardputer 收音 |
+| **靈敏度** | 傾斜游標速度,1–5 |
+| **離合模式** | 預設 / 按住才移動 / 按住即凍結 / 常開 |
+| **游標控制** | 傾斜 / 方向鍵 |
+| **重新校正** | 以偏好的持握姿勢靜置約 1 秒 |
+| **亮度** | 螢幕亮度,20%-100%,間距 20%(預設 80%) |
+| **螢幕方向** | 預設為自動。將裝置倒過來立起並保持約 0.4 秒，畫面翻轉 180°。平放或側放時維持原方向，也可選正向或倒置來鎖定方向。 |
+| **裝置名稱** | 循環切換預設名稱(自訂名稱:直接編輯設定檔) |
+| **關於** | 版本 + 設定儲存後端 |
 
 設定儲存在 TF 卡的 **`/kbmouse/settings.txt`**(純文字 `key=value`,
 可放心手動編輯);未插卡時退回使用內部 flash。
+
+升級後，預設藍牙名稱會改為 `CardPilot`，自訂名稱保持不變。
+
+預設值為 `language=en`，也可將 `en` 改為 `zh-CN`、`zh-TW`、`fr`、`it` 或 `pt`。
+
+## 紅外線遙控
+
+長按 **BtnA**，選擇 **紅外線遙控**。裝置清單顯示內建檔案總數，用 `;` / `.` 選擇內建碼庫、TF 卡或預設，`,` / `/` 換頁，按 **Enter** 開啟。進入遙控頁後用 `,` / `/` 切換預設，`;` / `.` 選擇指令，對準接收器後按 **Enter** 發射，按 **Backspace** 返回。可直接用 **1–9** 發射對應指令。內建十組預設，實際相容性依型號而異。無須連接主機，僅支援發射。按 **Tab** 可開啟 TF 卡上的 [`.ir` 碼庫](../README.md#infrared-remote)。
+
+按 **B** 瀏覽內建碼庫，輸入英數字篩選目前資料夾。開啟內建檔案按 **F** 收藏，在預設頁按 **F** 叫出。精選版 curated 含 2,013 份來源檔，標準版 standard 含 8,859 份。用 M5Launcher 請確認空間並選 `-app.bin`。標準版完整映像會改用單一應用程式分割區，請先備份。
+
+**Fn+V 主機聽寫** 預設關閉。設定選單可選 Windows (Win+H)、Mac/Custom (Ctrl+Shift+D，須手動綁定) 或 ChromeOS (Launcher+D)。在鍵盤或組合模式下按 **Fn+V**。主機負責收音與辨識。
+
+**自動** 模式會透過 USB 嘗試辨識 Windows、Mac 或 Android，Linux 也可能顯示為 Android。請先查看畫面底部，顯示 `?` 時不會送出快捷鍵。按 **Fn+C** 可切換系統，USB 僅套用至本次連線，藍牙則會依插槽記住選擇。
+
+Android 選項會送出聽寫鍵，需 Android 16 及相容的輸入法。若要使用 Cardputer 收音，請在設定中開啟 **USB 麥克風** 並確認，USB 模式下會重新啟動。在主機選取對應的音訊輸入，按住 **Fn+V**，看到 **MIC USB** 後說話，鬆開即停止收音。也可以關閉聽寫快捷鍵，手動啟動輸入法聽寫後按住 **Fn+V**。藍牙僅傳送快捷鍵。
 
 ## 燒錄
 
 ### 預先建置的映像
 
+推送 `vX.Y.Z` 格式的標籤後，工作流程會執行本機測試，建置成功後將四個映像檔發佈至 [Releases](https://github.com/FelixJI/CardPilot/releases)。設定頁底部和「關於」顯示韌體版本及碼庫版本。在 Git 儲存庫中執行 `make release` 會顯示 `dev-<短提交號>`，直接執行 PlatformIO 預設顯示 `dev`。自行打包前請啟用 Python 3.13 虛擬環境，並準備 GNU Make 和 C++17 編譯器。
+
 ```bash
+python -m pip install -r requirements-build.txt
+make test
 make release
 ```
 
-會在 `release/` 產生兩個發佈映像:
+會在 `release/` 產生四個發佈映像:
 
 | 檔案 | 燒錄方式 |
 | :-- | :-- |
-| `Cardputer-Keyboard-Mouse-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
-| `Cardputer-Keyboard-Mouse-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
+| `CardPilot-curated-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
+| `CardPilot-standard-full.bin` | 以 esptool / M5Burner 寫入偏移 **0x0** |
+| `CardPilot-curated-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
+| `CardPilot-standard-app.bin` | 複製到 TF 卡,從 [M5Launcher](https://bmorcelli.github.io/Launcher/) 安裝 |
 
 ```bash
-esptool.py --chip esp32s3 write_flash 0x0 release/Cardputer-Keyboard-Mouse-full.bin
+esptool --chip esp32s3 write-flash 0x0 release/CardPilot-curated-full.bin
 ```
 
 ### 從原始碼建置(PlatformIO)
 
 ```bash
 pio run -e cardputer-adv            # build
+pio run -e cardputer-adv-standard   # Standard
 pio run -e cardputer-adv -t upload  # flash over USB
 pio test -e native                  # unit tests (no hardware needed)
 ```
@@ -162,3 +190,7 @@ pio test -e native                  # unit tests (no hardware needed)
 - **重新燒錄永遠可行:**兩種傳輸模式下 USB 連接埠都保持為序列主控台 —
   不需要按開機鍵的流程。USB 傳輸模式下,裝置是
   `CDC + HID keyboard + HID mouse` 複合裝置,在 BIOS/UEFI 中也能輸入。
+
+## 致謝
+
+感謝 Jayden 以 [MIT 授權條款](../LICENSE) 開放 [Cardputer-Keyboard-Mouse](https://github.com/jayden-sudo/Cardputer-Keyboard-Mouse) 的原始碼。CardPilot 在此基礎上開發，由 FelixJI 維護。

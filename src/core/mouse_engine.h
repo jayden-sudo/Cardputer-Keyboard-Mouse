@@ -40,7 +40,8 @@ public:
     void configure(const MouseTuning& t);
     void feedAccel(const AccelSample& a, uint32_t dtUs);
     void setMoveEnabled(bool en);            // clutch/freeze decision comes from the router
-    void takeDelta(int8_t& dx, int8_t& dy);  // accumulated integer delta, clamped to +/-127
+    // Integrate at the HID report rate, independent of the IMU sample rate.
+    void takeDelta(int8_t& dx, int8_t& dy, uint32_t elapsedUs);
     bool calibrated() const { return calibrated_; }
     void requestRecalibration();
 
@@ -51,6 +52,7 @@ private:
     void feedCalibration(const AccelSample& a);
     void setNeutral(float x, float y, float z);  // stores g0 + rebuilds the tangent basis
     float shape(float tilt) const;
+    void stopMotion();
 
     MouseTuning tune_{};
     float sensScale_ = 1.0f;
@@ -77,6 +79,8 @@ private:
     float eRight_[3]  = {1, 0, 0};
     float eFwd_[3]    = {0, 1, 0};
 
-    // Fractional accumulation (px).
+    // Latest filtered velocity (px/s), remaining sample lifetime and subpixels.
+    float vx_ = 0, vy_ = 0;
+    uint32_t remainingUs_ = 0;
     float accX_ = 0, accY_ = 0;
 };

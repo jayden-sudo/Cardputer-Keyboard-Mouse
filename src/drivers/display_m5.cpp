@@ -1,8 +1,10 @@
 #include "display_m5.h"
+#include "../core/settings.h"
 
 void DisplayM5::begin() {
     auto& lcd = M5Cardputer.Display;
-    lcd.setRotation(1);  // 240x135 landscape
+    // M5GFX already applies the Cardputer ADV panel's quarter-turn offset.
+    lcd.setRotation(0);  // 240x135, keyboard below the display
     w_ = lcd.width();
     h_ = lcd.height();
 
@@ -11,6 +13,14 @@ void DisplayM5::begin() {
     gfx_ = useSprite_ ? static_cast<LovyanGFX*>(&canvas_) : static_cast<LovyanGFX*>(&lcd);
     gfx_->setTextDatum(textdatum_t::top_left);
     gfx_->setTextWrap(false);
+}
+
+bool DisplayM5::setFlipped(bool flipped) {
+    if (flipped == flipped_) return false;
+    flipped_ = flipped;
+    // Both orientations share the same 240x135 sprite.
+    M5Cardputer.Display.setRotation(flipped ? 2 : 0);
+    return true;
 }
 
 void DisplayM5::sleepPanel() {
@@ -24,6 +34,15 @@ void DisplayM5::wakePanel() {
 void DisplayM5::setBrightnessPct(uint8_t pct) {
     if (pct > 100) pct = 100;
     M5Cardputer.Display.setBrightness(static_cast<uint8_t>(pct * 255u / 100u));
+}
+
+void DisplayM5::setLanguage(Language language) {
+    // efontJA includes the accented Latin glyphs missing from efontCN/TW.
+    switch (language) {
+        case Language::Simplified:  gfx_->setFont(&fonts::efontCN_12); break;
+        case Language::Traditional: gfx_->setFont(&fonts::efontTW_12); break;
+        default:                    gfx_->setFont(&fonts::efontJA_12); break;
+    }
 }
 
 void DisplayM5::clear(uint16_t rgb565) {

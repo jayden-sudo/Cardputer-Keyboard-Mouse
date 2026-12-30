@@ -11,6 +11,8 @@ public:
 
     bool load(Settings& s) override;
     bool save(const Settings& s) override;
+    bool saveFavorite(const char* path);
+    bool readFavorite(char* path, size_t size);
     const char* backendName() const override { return sdOk_ ? "SD" : "NVS"; }
 
 private:

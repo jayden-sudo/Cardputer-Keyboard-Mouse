@@ -16,6 +16,8 @@ public:
     struct Output {              // pulled by the main loop each tick
         bool kbDirty = false;
         KeyboardReport kb;
+        bool consumerDirty = false;
+        uint16_t consumer = 0;
         bool msDirty = false;
         MouseReport ms;
     };
@@ -28,6 +30,18 @@ public:
 
     // UI queries
     InputMode mode() const { return mode_; }
+    bool micHeld() const { return micHeld_; }
+    void setAutoHost(uint8_t profile);
+    uint8_t dictationProfile() const {
+        if (!settings_) return voice::Off;
+        return settings_->dictation == voice::Auto ? autoHost_ : settings_->dictation;
+    }
+    bool takeHostCycle() {
+        const bool pending = cycleHost_;
+        cycleHost_ = false;
+        return pending;
+    }
+    void retryConsumer(uint16_t usage);
     bool fnHeld() const { return fn_; }
     bool cursorMoveEnabled() const { return lastMoveEnabled_; }
     bool arrowSourceActive() const { return effectiveArrowSource(); }
@@ -75,6 +89,7 @@ private:
     bool addKey(uint8_t usage);
     void removeKey(uint8_t usage);
     KeyboardReport buildKb() const;
+    bool collectDictation(KeyboardReport& kb);
     uint8_t heldButtons() const;
 
     bool effectiveArrowSource() const;
@@ -101,6 +116,15 @@ private:
     KeyboardReport lastSentKb_;
     bool stickyKb_ = false;
     bool forceKb_ = false;
+
+    // Keep the shortcut separate from physical modifiers and the 6KRO slots.
+    bool micHeld_ = false;
+    bool cycleHost_ = false;
+    uint8_t autoHost_ = voice::Off;
+    uint8_t tapProfile_ = voice::Off;
+    bool consumerRelease_ = false;
+    enum class DictationTap : uint8_t { Idle, Pending, Pressed, Released, RetryConsumer };
+    DictationTap dictationTap_ = DictationTap::Idle;
 
     // --- Combo-mode Opt handling (simplified per review: never reported while
     // held; solo tap < 250ms replays one GUI press+release; fully swallowed

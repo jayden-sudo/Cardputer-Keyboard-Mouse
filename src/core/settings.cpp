@@ -3,8 +3,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 
 namespace {
+
+constexpr const char* kLanguages[] = {"en", "zh-CN", "zh-TW", "fr", "it", "pt"};
+constexpr size_t kCount = sizeof(kLanguages) / sizeof(*kLanguages);
+static_assert(kCount == static_cast<size_t>(Language::Count));
 
 bool parseUint(const char* s, size_t len, long& out) {
     if (len == 0 || len > 10) return false;
@@ -32,6 +37,11 @@ bool keyIs(const char* k, size_t len, const char* name) {
 
 } // namespace
 
+const char* languageCode(Language language) {
+    const auto i = static_cast<size_t>(language);
+    return kLanguages[i < kCount ? i : 0];
+}
+
 size_t Settings::toText(char* buf, size_t cap) const {
     const int n = snprintf(buf, cap,
                            "version=%u\n"
@@ -42,9 +52,16 @@ size_t Settings::toText(char* buf, size_t cap) const {
                            "cursor_source=%u\n"
                            "ble_slot=%u\n"
                            "brightness=%u\n"
+                           "orientation=%u\n"
+                           "dictation=%u\n"
+                           "ble_voice=%u%u%u\n"
+                           "usb_mic=%u\n"
+                           "language=%s\n"
                            "ble_name=%s\n",
                            version, transport, inputMode, sensLevel,
-                           clutchMode, cursorSource, bleSlot, brightness, bleName);
+                           clutchMode, cursorSource, bleSlot, brightness, orientation,
+                           dictation, bleVoice[0], bleVoice[1], bleVoice[2],
+                           usbMic, languageCode(language), bleName);
     if (n < 0 || static_cast<size_t>(n) >= cap) return 0;
     return static_cast<size_t>(n);
 }
@@ -84,6 +101,25 @@ bool Settings::fromText(const char* buf) {
                 any |= applyRanged(bleSlot, v, vlen, 0, 2);
             } else if (keyIs(k, klen, "brightness")) {
                 any |= applyRanged(brightness, v, vlen, 20, 100);
+            } else if (keyIs(k, klen, "orientation")) {
+                any |= applyRanged(orientation, v, vlen, 0, 2);
+            } else if (keyIs(k, klen, "dictation")) {
+                any |= applyRanged(dictation, v, vlen, 0, voice::Auto);
+            } else if (keyIs(k, klen, "ble_voice") && vlen == 3) {
+                if (strspn(v, "0124") == 3) {
+                    for (int i = 0; i < 3; ++i) bleVoice[i] = v[i] - '0';
+                    any = true;
+                }
+            } else if (keyIs(k, klen, "usb_mic")) {
+                any |= applyRanged(usbMic, v, vlen, 0, 1);
+            } else if (keyIs(k, klen, "language")) {
+                for (size_t i = 0; i < kCount; ++i) {
+                    if (keyIs(v, vlen, kLanguages[i])) {
+                        language = static_cast<Language>(i);
+                        any = true;
+                        break;
+                    }
+                }
             } else if (keyIs(k, klen, "ble_name")) {
                 if (vlen > 0 && vlen < sizeof(bleName)) {
                     bool printable = true;
@@ -102,6 +138,15 @@ bool Settings::fromText(const char* buf) {
 
         if (lineEnd == nullptr) break;
         p = lineEnd + 1;
+    }
+    // Both SD and NVS store the selected preset as text. Preserve custom names.
+    constexpr const char* legacy[] = {"Cardputer-Keyboard-Mouse", "Cardputer-KBM", "M5Cardputer HID"};
+    static_assert(std::size(legacy) == std::size(kNamePresets));
+    for (size_t i = 0; i < std::size(legacy); ++i) {
+        if (strcmp(bleName, legacy[i]) == 0) {
+            snprintf(bleName, sizeof(bleName), "%s", kNamePresets[i]);
+            break;
+        }
     }
     return any;
 }

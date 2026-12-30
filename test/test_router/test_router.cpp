@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <initializer_list>
 
 #include "../../src/core/input_router.h"
 
@@ -106,6 +107,291 @@ void test_keyboard_mode_no_mouse_actions() {
     f.router.onButtonA(false);   // short press
     auto out = f.router.collect(1104);
     TEST_ASSERT_FALSE(out.msDirty);
+}
+
+// Replay a steady tilt with independent IMU and HID clocks, as in loop().
+void checkSteadyTilt(int sampleMs) {
+    Fixture f;
+    f.calibrateEngine();
+    f.router.collect(1000);
+    f.settle();
+    int minStep = 127, maxStep = 0, total = 0, gaps = 0;
+    for (int ms = 1; ms <= 1100; ++ms) {
+        if (ms % sampleMs == 0) f.engine.feedAccel({0.35f, 0, 0.94f}, sampleMs * 1000);
+        if (ms % 4 != 0) continue;
+        const auto out = f.router.collect(1000 + ms);
+        if (ms <= 100) continue;
+        const int step = -out.ms.dx;
+        if (!step) ++gaps;
+        if (step < minStep) minStep = step;
+        if (step > maxStep) maxStep = step;
+        total += step;
+    }
+    TEST_ASSERT_EQUAL(0, gaps);
+    TEST_ASSERT_TRUE(maxStep - minStep <= 1);
+    TEST_ASSERT_INT_WITHIN(2, 494, total);
+}
+
+void test_steady_tilt_has_even_hid_steps() {
+    checkSteadyTilt(5);
+    checkSteadyTilt(10);
+}
+
+// ---- Fn+V host dictation ------------------------------------------------
+
+void test_auto_voice_uses_only_one_host_shortcut() {
+    struct Case { std::initializer_list<int> lengths; uint8_t host, modifier, key; };
+    const Case cases[] = {
+        {{255, 4, 255}, voice::Windows, mod::LGui, 0x0B},
+        {{2, 4, 2, 32, 255}, voice::Mac, mod::LCtrl | mod::LShift, 0x07},
+        {{255, 255, 255, 255}, voice::Android, 0, 0},
+        {{255, 255}, voice::Off, 0, 0},
+        {{2, 4, 2, 20}, voice::Off, 0, 0}
+    };
+    for (const auto& c : cases) {
+        voice::UsbHints hints;
+        for (auto length : c.lengths) hints.observe(length);
+        TEST_ASSERT_EQUAL(c.host, hints.guess());
+        Fixture f;
+        f.settings.dictation = voice::Auto;
+        f.settings.transport = 1;
+        f.settings.usbMic = 1;
+        f.router.setAutoHost(hints.guess());
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        const auto out = f.router.collect(100);
+        TEST_ASSERT_TRUE(f.router.micHeld());
+        TEST_ASSERT_EQUAL(c.key != 0, out.kbDirty);
+        TEST_ASSERT_EQUAL(c.key, out.kb.keys[0]);
+        TEST_ASSERT_EQUAL(c.modifier, out.kb.modifiers);
+        TEST_ASSERT_EQUAL(c.host == voice::Android, out.consumerDirty);
+        TEST_ASSERT_EQUAL(c.host == voice::Android ? 0xd8 : 0, out.consumer);
+        const auto release = f.router.collect(104);
+        TEST_ASSERT_EQUAL(out.kbDirty, release.kbDirty);
+        TEST_ASSERT_EQUAL(out.consumerDirty, release.consumerDirty);
+        TEST_ASSERT_TRUE(release.kb == KeyboardReport{} && release.consumer == 0);
+    }
+}
+
+void test_auto_host_cycle_is_local_and_disconnect_cancels_retry() {
+    Fixture f;
+    f.settings.dictation = voice::Auto;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyC, true);
+    TEST_ASSERT_TRUE(f.router.takeHostCycle());
+    TEST_ASSERT_FALSE(f.router.takeHostCycle());
+    const auto choose = f.router.collect(100);
+    TEST_ASSERT_FALSE(choose.kbDirty || choose.consumerDirty || f.router.micHeld());
+    f.key(keyid::KeyC, false);
+    f.router.setAutoHost(voice::Android);
+    f.key(keyid::KeyV, true);
+    f.router.retryConsumer(f.router.collect(104).consumer);
+    f.router.setAutoHost(voice::Off);
+    f.router.setAutoHost(voice::Windows);
+    const auto after = f.router.collect(108);
+    TEST_ASSERT_FALSE(after.kbDirty || after.consumerDirty);
+    f.key(keyid::KeyV, false);
+    f.settings.dictation = voice::Mac;
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_EQUAL(0x07, f.router.collect(112).kb.keys[0]);
+}
+
+void test_dictation_shortcuts_once_per_press() {
+    struct Case { uint8_t mode, profile, modifiers, usage; };
+    const Case cases[] = {
+        {0, 1, mod::LGui, 0x0B},
+        {2, 2, mod::LCtrl | mod::LShift, 0x07},
+        {2, 3, mod::LGui, 0x07},
+    };
+    for (const auto& c : cases) {
+        Fixture f(c.mode);
+        f.settings.dictation = c.profile;
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        auto out = f.router.collect(1000);
+        TEST_ASSERT_TRUE(out.kbDirty);
+        TEST_ASSERT_EQUAL_UINT8(c.modifiers, out.kb.modifiers);
+        TEST_ASSERT_EQUAL(1, reportKeyCount(out.kb));
+        TEST_ASSERT_EQUAL_UINT8(c.usage, out.kb.keys[0]);
+        if (c.mode == 2) TEST_ASSERT_FALSE(f.router.cursorMoveEnabled());
+        out = f.router.collect(1004);
+        TEST_ASSERT_TRUE(out.kbDirty);
+        TEST_ASSERT_TRUE(out.kb == KeyboardReport{});
+        f.key(keyid::KeyV, true);  // repeated down event
+        TEST_ASSERT_FALSE(f.router.collect(1500).kbDirty);
+        f.key(keyid::KeyV, false);
+        f.key(keyid::KeyV, true);
+        TEST_ASSERT_TRUE(f.router.collect(1504).kbDirty);
+        f.key(keyid::Fn, false);
+        f.key(keyid::KeyV, false);
+        out = f.router.collect(1508);
+        TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+        f.key(keyid::KeyV, true);
+        out = f.router.collect(1512);
+        TEST_ASSERT_EQUAL_UINT8(0x19, out.kb.keys[0]);  // plain V
+        TEST_ASSERT_EQUAL_UINT8(0, out.kb.modifiers);
+    }
+}
+
+void test_android_consumer_press_release_and_retry() {
+    for (int transport = 0; transport < 2; ++transport) {
+        Fixture f;
+        f.settings.transport = transport;
+        f.settings.dictation = 4;
+        f.settings.usbMic = 1;
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        auto out = f.router.collect(10);
+        TEST_ASSERT_TRUE(out.consumerDirty && !out.kbDirty);
+        TEST_ASSERT_EQUAL_HEX16(0xd8, out.consumer);
+        TEST_ASSERT_EQUAL(transport, f.router.micHeld());
+        f.router.retryConsumer(out.consumer);
+        TEST_ASSERT_EQUAL_HEX16(0xd8, f.router.collect(14).consumer);
+        f.router.setSuspended(true);
+        TEST_ASSERT_FALSE(f.router.micHeld());
+        out = f.router.collect(18);
+        TEST_ASSERT_TRUE(out.consumerDirty && !out.consumer);
+        f.router.retryConsumer(0);
+        TEST_ASSERT_TRUE(f.router.collect(22).consumerDirty);
+        TEST_ASSERT_FALSE(f.router.collect(26).consumerDirty);
+    }
+}
+
+void test_android_does_not_replay_failed_press_after_key_up() {
+    Fixture f;
+    f.settings.dictation = 4;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    f.router.retryConsumer(f.router.collect(4).consumer);
+    f.key(keyid::KeyV, false);
+    auto out = f.router.collect(8);
+    TEST_ASSERT_FALSE(out.consumerDirty);
+    TEST_ASSERT_FALSE(out.kbDirty);
+}
+
+void test_usb_mic_without_shortcut_stops_on_either_key() {
+    for (auto key : {keyid::Fn, keyid::KeyV}) {
+        Fixture f;
+        f.settings.transport = 1;
+        f.settings.usbMic = 1;
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        TEST_ASSERT_TRUE(f.router.micHeld());
+        const auto out = f.router.collect(100);
+        TEST_ASSERT_FALSE(out.kbDirty || out.consumerDirty);
+        f.key(key, false);
+        TEST_ASSERT_FALSE(f.router.micHeld());
+        f.router.setSuspended(true);
+        f.key(key, true);
+        f.router.setSuspended(false);
+        TEST_ASSERT_FALSE(f.router.micHeld());
+    }
+}
+
+void test_dictation_off_invalid_or_mouse() {
+    Fixture f;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(f.router.collect(1000).kbDirty);
+    f.key(keyid::KeyV, false);
+    f.settings.dictation = 6;
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(f.router.collect(1004).kbDirty);
+
+    Fixture mouse(1);
+    mouse.settings.dictation = 1;
+    mouse.key(keyid::Fn, true);
+    mouse.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(mouse.router.collect(1000).kbDirty);
+}
+
+void test_dictation_never_combines_with_other_keys() {
+    const uint8_t others[] = {42, kA, keyid::Opt};
+    for (auto id : others) {
+        Fixture f;
+        f.settings.dictation = 1;
+        f.key(id, true);
+        auto before = f.router.collect(1000);
+        f.key(keyid::Fn, true);
+        f.key(keyid::KeyV, true);
+        TEST_ASSERT_FALSE(f.router.collect(1004).kbDirty);
+        f.key(id, false);
+        auto out = f.router.collect(1008);
+        TEST_ASSERT_EQUAL(before.kbDirty, out.kbDirty);
+        TEST_ASSERT_TRUE(out.kb == KeyboardReport{});
+    }
+    Fixture f;
+    f.settings.dictation = 2;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    f.key(keyid::Comma, true);  // later in the same scan
+    auto out = f.router.collect(1000);
+    TEST_ASSERT_EQUAL_UINT8(0, out.kb.modifiers);
+    TEST_ASSERT_EQUAL_UINT8(0x50, out.kb.keys[0]);
+}
+
+void test_dictation_retry_and_isolated_release() {
+    Fixture f;
+    f.settings.dictation = 1;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    auto press = f.router.collect(1000);
+    f.router.keepKbDirty();
+    auto out = f.router.collect(1004);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == press.kb);
+    f.key(keyid::Fn, false);
+    f.key(kA, true);
+    out = f.router.collect(1008);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    f.router.keepKbDirty();
+    out = f.router.collect(1012);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    out = f.router.collect(1016);
+    TEST_ASSERT_EQUAL_UINT8(0x04, out.kb.keys[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, out.kb.modifiers);
+}
+
+void test_dictation_cancel_on_release_after_failed_send() {
+    Fixture f;
+    f.settings.dictation = 1;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_TRUE(f.router.collect(1000).kbDirty);
+    f.router.keepKbDirty();
+    f.key(keyid::KeyV, false);
+    auto out = f.router.collect(1004);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_FALSE(f.router.collect(1008).kbDirty);
+}
+
+void test_dictation_mode_switch_and_menu_cancel() {
+    Fixture f;
+    f.settings.dictation = 3;
+    f.key(keyid::Fn, true);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_TRUE(f.router.collect(1000).kbDirty);
+    f.key(keyid::Space, true);
+    auto out = f.router.collect(1004);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_TRUE(f.router.mode() == InputMode::Keyboard);
+    f.key(keyid::Space, false);
+    f.key(keyid::KeyV, false);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_EQUAL_UINT8(0x07, f.router.collect(1008).kb.keys[0]);
+    f.router.setSuspended(true);
+    out = f.router.collect(1012);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    f.router.keepKbDirty();
+    out = f.router.collect(1016);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_FALSE(out.msDirty);
+    f.key(keyid::KeyV, false);
+    f.key(keyid::KeyV, true);
+    TEST_ASSERT_FALSE(f.router.collect(1020).kbDirty);
+    f.router.setSuspended(false);
+    out = f.router.collect(1024);
+    TEST_ASSERT_TRUE(out.kbDirty && out.kb == KeyboardReport{});
+    TEST_ASSERT_FALSE(f.router.collect(1028).kbDirty);
 }
 
 // ---- Fn+Space mode switch ----------------------------------------------
@@ -572,6 +858,18 @@ int main(int, char**) {
     RUN_TEST(test_keyboard_mode_plain_and_fn_layer);
     RUN_TEST(test_keyboard_mode_modifiers);
     RUN_TEST(test_keyboard_mode_no_mouse_actions);
+    RUN_TEST(test_steady_tilt_has_even_hid_steps);
+    RUN_TEST(test_auto_voice_uses_only_one_host_shortcut);
+    RUN_TEST(test_auto_host_cycle_is_local_and_disconnect_cancels_retry);
+    RUN_TEST(test_dictation_shortcuts_once_per_press);
+    RUN_TEST(test_android_consumer_press_release_and_retry);
+    RUN_TEST(test_android_does_not_replay_failed_press_after_key_up);
+    RUN_TEST(test_usb_mic_without_shortcut_stops_on_either_key);
+    RUN_TEST(test_dictation_off_invalid_or_mouse);
+    RUN_TEST(test_dictation_never_combines_with_other_keys);
+    RUN_TEST(test_dictation_retry_and_isolated_release);
+    RUN_TEST(test_dictation_cancel_on_release_after_failed_send);
+    RUN_TEST(test_dictation_mode_switch_and_menu_cancel);
     RUN_TEST(test_fn_space_cycles_without_leaking_space);
     RUN_TEST(test_mode_switch_releases_held_keys);
     RUN_TEST(test_6kro_overflow_drops_newest);

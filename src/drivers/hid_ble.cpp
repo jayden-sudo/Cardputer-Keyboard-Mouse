@@ -3,11 +3,9 @@
 #include <NimBLEDevice.h>
 #include <NimBLEHIDDevice.h>
 
-#include <cstdio>
-
 namespace {
 
-// HID report map (guide §7.2, byte-exact): keyboard id=1 boot layout + LEDs,
+// HID report map: keyboard id=1 boot layout + LEDs,
 // mouse id=2 with 3 buttons + wheel.
 const uint8_t kReportMap[] = {
     0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01,              // Keyboard, Report ID 1
@@ -28,6 +26,10 @@ const uint8_t kReportMap[] = {
     0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81,
     0x25, 0x7F, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06,              //   X, Y, Wheel rel
     0xC0, 0xC0,
+    // Consumer Control, report ID 3, one 16-bit usage or zero (released).
+    0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01, 0x85, 0x03,
+    0x15, 0x00, 0x26, 0xD8, 0x00, 0x19, 0x00, 0x2A, 0xD8, 0x00,
+    0x75, 0x10, 0x95, 0x01, 0x81, 0x00, 0xC0,
 };
 
 constexpr uint16_t kAppearanceKeyboard = 0x03C1;  // iOS wants a keyboard appearance (D13)
@@ -53,15 +55,12 @@ public:
     void onConnect(NimBLEServer* server, NimBLEConnInfo& info) override {
         if (g_self == nullptr) return;
         g_self->connHandle_ = info.getConnHandle();
-        g_self->connected_ = true;
         // 11.25-15 ms interval (Apple HID floor), latency 30, 3 s timeout (guide §7.2).
         server->updateConnParams(info.getConnHandle(), 9, 12, 30, 300);
     }
     void onDisconnect(NimBLEServer*, NimBLEConnInfo&, int) override {
         if (g_self == nullptr) return;
-        g_self->connected_ = false;
-        g_self->connHandle_ = 0xFFFF;
-        // advertiseOnDisconnect(true) restarts advertising automatically.
+        g_self->connHandle_ = BleHidTransport::kDisconnected;
     }
 };
 
@@ -82,17 +81,13 @@ BleLedCallbacks    g_ledCbs;
 void BleHidTransport::begin(const Settings& s) {
     g_self = this;
     slot_ = s.bleSlot <= 2 ? s.bleSlot : 0;
-    snprintf(name_, sizeof(name_), "%s", s.bleName);
-
-    NimBLEDevice::init(name_);
-    NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_RANDOM);
-    applySlotAddress();
+    NimBLEDevice::init(s.bleName);
     // Just Works bonding with Secure Connections (iOS-friendly, D13).
     NimBLEDevice::setSecurityAuth(true /*bond*/, false /*mitm*/, true /*sc*/);
 
     server_ = NimBLEDevice::createServer();
     server_->setCallbacks(&g_serverCbs);
-    server_->advertiseOnDisconnect(true);  // NFR-5 auto re-advertise
+    server_->advertiseOnDisconnect(false);  // poll() restarts after applying the selected slot
 
     hid_ = new NimBLEHIDDevice(server_);
     hid_->setManufacturer("M5Stack");
@@ -103,21 +98,13 @@ void BleHidTransport::begin(const Settings& s) {
 
     inKb_ = hid_->getInputReport(1);
     inMs_ = hid_->getInputReport(2);
+    inConsumer_ = hid_->getInputReport(3);
     NimBLECharacteristic* ledOut = hid_->getOutputReport(1);
     ledOut->setCallbacks(&g_ledCbs);
 
     hid_->setBatteryLevel(100);
     server_->start();
-    startAdvertising();
-}
 
-void BleHidTransport::applySlotAddress() const {
-    uint8_t addr[6];
-    slotAddress(slot_, addr);
-    NimBLEDevice::setOwnAddr(addr);
-}
-
-void BleHidTransport::startAdvertising() const {
     NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
     // Must precede setName(): NimBLE places the name in the scan response only
     // if it is already enabled — otherwise it tries the primary packet, where
@@ -125,12 +112,12 @@ void BleHidTransport::startAdvertising() const {
     adv->enableScanResponse(true);
     adv->setAppearance(kAppearanceKeyboard);
     adv->addServiceUUID(hid_->getHidService()->getUUID());
-    adv->setName(name_);
-    adv->start();
+    adv->setName(s.bleName);
+    poll();
 }
 
 bool BleHidTransport::sendKeyboard(const KeyboardReport& r) {
-    if (!connected_ || inKb_ == nullptr) return false;
+    if (!connected() || inKb_ == nullptr) return false;
     uint8_t buf[8];
     buf[0] = r.modifiers;
     buf[1] = 0;  // reserved
@@ -139,8 +126,15 @@ bool BleHidTransport::sendKeyboard(const KeyboardReport& r) {
     return inKb_->notify();
 }
 
+bool BleHidTransport::sendConsumer(uint16_t usage) {
+    if (!connected() || !inConsumer_) return false;
+    uint8_t buf[] = {uint8_t(usage), uint8_t(usage >> 8)};
+    inConsumer_->setValue(buf, sizeof(buf));
+    return inConsumer_->notify();
+}
+
 bool BleHidTransport::sendMouse(const MouseReport& r) {
-    if (!connected_ || inMs_ == nullptr) return false;
+    if (!connected() || inMs_ == nullptr) return false;
     uint8_t buf[4];
     buf[0] = r.buttons;
     buf[1] = static_cast<uint8_t>(r.dx);
@@ -160,13 +154,30 @@ void BleHidTransport::switchHostSlot(uint8_t slot) {
     if (slot == slot_) return;
     slot_ = slot;
 
-    // Stop advertising, drop the current host, swap identity, re-advertise.
-    NimBLEDevice::getAdvertising()->stop();
-    if (connected_ && connHandle_ != 0xFFFF) {
-        server_->disconnect(connHandle_);
+    poll();
+}
+
+void BleHidTransport::poll() {
+    // Disconnect is asynchronous. Until the callback clears the handle,
+    // suppress HID and keep the old address, even across repeated Enter presses.
+    const uint16_t handle = connHandle_;
+    if (handle != kDisconnected) {
+        if (slot_ != appliedSlot_) server_->disconnect(handle);
+        return;
     }
-    applySlotAddress();
-    NimBLEDevice::getAdvertising()->start();
+
+    auto* adv = NimBLEDevice::getAdvertising();
+    if (slot_ != appliedSlot_) {
+        if (adv->isAdvertising() && !adv->stop()) return;
+        if (connHandle_ != kDisconnected) return;
+        uint8_t addr[6];
+        slotAddress(slot_, addr);
+        if (!NimBLEDevice::setOwnAddr(addr) ||
+            !NimBLEDevice::setOwnAddrType(BLE_OWN_ADDR_RANDOM)) return;
+        appliedSlot_ = slot_;
+    }
+    // Retry failed address/advertising operations on the next tick.
+    if (!adv->isAdvertising() && connHandle_ == kDisconnected) adv->start();
 }
 
 void BleHidTransport::clearBonding() {
@@ -174,9 +185,9 @@ void BleHidTransport::clearBonding() {
 }
 
 void BleHidTransport::setBatteryLevel(uint8_t pct) {
-    if (hid_ != nullptr) hid_->setBatteryLevel(pct, connected_);
+    if (hid_ != nullptr) hid_->setBatteryLevel(pct, connected());
 }
 
 bool BleHidTransport::advertising() const {
-    return NimBLEDevice::getAdvertising()->isAdvertising();
+    return appliedSlot_ == slot_ && NimBLEDevice::getAdvertising()->isAdvertising();
 }

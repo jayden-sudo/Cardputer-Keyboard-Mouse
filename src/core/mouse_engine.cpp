@@ -16,8 +16,16 @@ constexpr float kMaxNormG = 1.5f;
 // deg of the neutral gravity axis (device resting on its side) — anchor on
 // device Y then. X and Y are orthogonal, so both can never degenerate at once.
 constexpr float kAnchorMin2 = 0.04f;
+constexpr uint32_t kSampleLifetimeUs = 20000;  // bridge short gaps only
+constexpr float kSmoothingUs = 8000.0f;
 
 float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+float smoothSpeed(float previous, float target, float alpha) {
+    // Respond immediately to starts, reversals and entering the deadzone.
+    if (previous * target <= 0) return target;
+    return previous + alpha * (target - previous);
+}
 }
 
 void MouseEngine::configure(const MouseTuning& t) {
@@ -33,20 +41,22 @@ void MouseEngine::requestRecalibration() {
     calibCount_ = 0;
     for (int i = 0; i < 3; ++i) calibSum_[i] = calibSumSq_[i] = 0;
     rezeroCount_ = 0;
+    stopMotion();
+}
+
+void MouseEngine::stopMotion() {
+    vx_ = vy_ = 0;
+    remainingUs_ = 0;
     accX_ = accY_ = 0;
 }
 
 void MouseEngine::setMoveEnabled(bool en) {
-    if (moveEnabled_ && !en) {
-        // Drop whatever was accumulated so re-enabling does not jump.
-        accX_ = accY_ = 0;
-    }
+    if (moveEnabled_ != en) stopMotion();
     if (!moveEnabled_ && en) {
         // Engage: re-center on the pose held right now so the cursor starts
         // stationary regardless of how the device is being held.
         rezeroCount_ = kRezeroSamples;
         for (int i = 0; i < 3; ++i) rezeroSum_[i] = 0;
-        accX_ = accY_ = 0;
     }
     moveEnabled_ = en;
 }
@@ -129,7 +139,10 @@ void MouseEngine::feedAccel(const AccelSample& a, uint32_t dtUs) {
     if (!moveEnabled_) return;
 
     const float norm = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
-    if (norm < kMinNormG || norm > kMaxNormG) return;  // shaking / free-fall
+    if (!(norm >= kMinNormG && norm <= kMaxNormG)) {
+        stopMotion();
+        return;
+    }
 
     if (rezeroCount_ > 0) {
         // Engage re-center: average a short window, no motion until done.
@@ -151,19 +164,27 @@ void MouseEngine::feedAccel(const AccelSample& a, uint32_t dtUs) {
     const float gx = a.x / norm, gy = a.y / norm, gz = a.z / norm;
     const float tx = gx * eRight_[0] + gy * eRight_[1] + gz * eRight_[2];
     const float ty = gx * eFwd_[0] + gy * eFwd_[1] + gz * eFwd_[2];
-    const float dt = static_cast<float>(dtUs) * 1e-6f;
-    accX_ += shape(tx) * tune_.rollSign * dt;
-    accY_ += shape(ty) * tune_.pitchSign * dt;
+    const float alpha = dtUs / (dtUs + kSmoothingUs);
+    vx_ = smoothSpeed(vx_, shape(tx) * tune_.rollSign, alpha);
+    vy_ = smoothSpeed(vy_, shape(ty) * tune_.pitchSign, alpha);
+    remainingUs_ = kSampleLifetimeUs;
 }
 
-void MouseEngine::takeDelta(int8_t& dx, int8_t& dy) {
+void MouseEngine::takeDelta(int8_t& dx, int8_t& dy, uint32_t elapsedUs) {
+    // A stalled main loop or missing samples must not replay old motion.
+    if (elapsedUs > remainingUs_) {
+        stopMotion();
+        dx = dy = 0;
+        return;
+    }
+    remainingUs_ -= elapsedUs;
+    const float dt = elapsedUs * 1e-6f;
+    accX_ += vx_ * dt;
+    accY_ += vy_ * dt;
     const float cx = clampf(accX_, -127.0f, 127.0f);
     const float cy = clampf(accY_, -127.0f, 127.0f);
     dx = static_cast<int8_t>(cx);
     dy = static_cast<int8_t>(cy);
-    accX_ -= static_cast<float>(dx);
-    accY_ -= static_cast<float>(dy);
-    // Keep saturation from stockpiling into a long tail after a strong tilt.
-    accX_ = clampf(accX_, -127.0f, 127.0f);
-    accY_ = clampf(accY_, -127.0f, 127.0f);
+    accX_ = cx - dx;
+    accY_ = cy - dy;
 }

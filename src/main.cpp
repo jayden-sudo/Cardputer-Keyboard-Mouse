@@ -1,4 +1,4 @@
-// Cardputer-Keyboard-Mouse — assembly root and main loop (guide §9).
+// CardPilot — assembly root and main loop (guide §9).
 // Single cooperative task: ALL I2C access (keyboard / IMU / battery) happens
 // here; transport callbacks only set flags (shared-bus rule, reference §12.2).
 #include <M5Cardputer.h>
@@ -10,10 +10,13 @@
 #include "drivers/display_m5.h"
 #include "drivers/hid_ble.h"
 #include "drivers/hid_usb.h"
+#include "drivers/usb_mic.h"
 #include "drivers/imu_cardputer.h"
+#include "drivers/ir_cardputer.h"
 #include "drivers/keys_cardputer.h"
 #include "drivers/settings_store.h"
 #include "ui/menu.h"
+#include "ui/screen_orientation.h"
 #include "ui/status_bar.h"
 
 namespace {
@@ -26,23 +29,40 @@ MouseEngine     mouseEngine;
 KeyStateTracker tracker;
 InputRouter     router;
 DisplayM5       display;
+ScreenOrientation orientation;
 StatusBar       statusBar;
 UsbHidTransport usbTransport;
 BleHidTransport bleTransport;
 IHidTransport*  transport = nullptr;
 
 bool imuOk = false;
+uint8_t usbVoiceOverride = voice::Off;
 volatile bool capsLock = false;
 int batteryPct = -1;
 
 // Deferred (debounced) settings save: coalesce bursts of menu changes.
 bool     savePending = false;
+bool     saveRetried = false;
 uint32_t saveRequestMs = 0;
 constexpr uint32_t kSaveDebounceMs = 500;
 
 void scheduleSave() {
     savePending = true;
+    saveRetried = false;
     saveRequestMs = millis();
+}
+
+void flushSettings(bool menuClosed) {
+    if (!savePending || (!menuClosed && millis() - saveRequestMs < kSaveDebounceMs)) return;
+    savePending = false;
+    if (store.save(settings)) return;
+    log_w("Settings write failed (%s)", store.backendName());
+    // A transient card error shouldn't lose a language change. Avoid repeatedly
+    // blocking the input loop on a missing or unwritable card.
+    if (!saveRetried) {
+        savePending = saveRetried = true;
+        saveRequestMs = millis();
+    }
 }
 
 MouseTuning makeTuning(const Settings& s) {
@@ -69,13 +89,25 @@ public:
         scheduleSave();
         transport->switchHostSlot(slot);
     }
-    void onClearBonds() override { transport->clearBonding(); }
+    void onClearBonds() override {
+        transport->clearBonding();
+        for (auto& profile : settings.bleVoice) profile = voice::Off;
+        scheduleSave();
+    }
     void onSettingsChanged() override {
         mouseEngine.configure(makeTuning(settings));
         display.setBrightnessPct(settings.brightness);  // idempotent, instant feedback
         scheduleSave();
     }
     void onRecalibrate() override { mouseEngine.requestRecalibration(); }
+    size_t irFileCount() const override { return IrCardputer::fileCount(); }
+    void listIr(const char* path, int offset, ir::Page& page, const char* filter) override {
+        IrCardputer::list(path, offset, page, filter);
+    }
+    void loadIr(const char* path, ir::Remote& remote) override { IrCardputer::load(path, remote); }
+    bool saveFavorite(const char* path) override { return store.saveFavorite(path); }
+    bool readFavorite(char* path, size_t size) override { return store.readFavorite(path, size); }
+    void sendIr(const ir::Signal& signal) override { IrCardputer::send(signal); }
     const char* backendName() const override { return store.backendName(); }
 };
 
@@ -119,6 +151,10 @@ void noteActivity(uint32_t now) {
 bool menuWasOpen = false;
 
 void uiTick() {
+    if (display.setFlipped(orientation.flipped(settings.orientation))) {
+        menu.invalidate();
+        statusBar.invalidate();
+    }
     if (menu.isOpen()) {
         menuWasOpen = true;
         menu.draw(display);
@@ -129,6 +165,7 @@ void uiTick() {
         statusBar.invalidate();  // repaint over the menu even if the model is unchanged
     }
     StatusBar::Model m;
+    m.language = settings.language;
     m.usb = (settings.transport == 1);
     m.slot = transport->hostSlot();
     if (transport->connected()) {
@@ -140,6 +177,10 @@ void uiTick() {
     }
     m.mode = static_cast<uint8_t>(router.mode());
     m.caps = capsLock;
+    m.micActive = usbMic::active();
+    m.voiceAuto = settings.dictation == voice::Auto;
+    m.voiceDetected = m.voiceAuto && m.usb && usbVoiceOverride == voice::Off;
+    m.voiceProfile = router.dictationProfile();
     m.sens = settings.sensLevel;
     m.battery = batteryPct;
     m.calibrated = mouseEngine.calibrated();
@@ -193,20 +234,37 @@ void setup() {
     batteryPct = M5Cardputer.Power.getBatteryLevel();
     lastActivityMs = millis();
     uiTick();
-    log_i("Cardputer-Keyboard-Mouse up, transport=%s, IMU=%d, settings=%s",
+    log_i(CARDPILOT_NAME " up, transport=%s, IMU=%d, settings=%s",
           settings.transport == 1 ? "USB" : "BLE", imuOk ? 1 : 0, store.backendName());
 }
 
 void loop() {
     const uint32_t now = millis();
+    const bool menuOpenAtStart = menu.isOpen();
 
     M5Cardputer.update();  // keyboard FIFO + BtnA (I2C, main task only)
+    if (settings.transport == 1) {
+        if (!usbTransport.connected() || settings.dictation != voice::Auto)
+            usbVoiceOverride = voice::Off;
+        router.setAutoHost(usbVoiceOverride ? usbVoiceOverride : usbTransport.detectedHost());
+    } else {
+        router.setAutoHost(transport->connected() ? settings.bleVoice[settings.bleSlot] : voice::Off);
+    }
     keySource.poll();
     tracker.update(keySource.pressedMask(), [&](KeyStateTracker::Event e) {
         noteActivity(now);
         router.onKeyEvent(e.keyId, e.down);
         if (menu.isOpen() && e.down) menu.handleKey(e.keyId);
     });
+    if (router.takeHostCycle() && transport->connected()) {
+        if (settings.transport == 1) {
+            usbVoiceOverride = voice::nextHost(usbVoiceOverride);
+        } else {
+            auto& profile = settings.bleVoice[settings.bleSlot];
+            profile = voice::nextHost(profile);
+            scheduleSave();
+        }
+    }
 
     // BtnA: router sees the raw level (short press = click); a >=700 ms hold
     // toggles the settings menu once per press.
@@ -236,6 +294,7 @@ void loop() {
             lastImuUs = nowUs;
             if (dtUs == 0 || dtUs > 50000) dtUs = 5000;  // first sample / hiccup guard
             mouseEngine.feedAccel(a, dtUs);
+            orientation.feed(a, now);
         }
     }
 
@@ -245,12 +304,17 @@ void loop() {
     if (elapsed(now, tHid, 4)) {
         auto out = router.collect(now);
         if (out.kbDirty && !transport->sendKeyboard(out.kb)) router.keepKbDirty();
+        if (out.consumerDirty && !transport->sendConsumer(out.consumer)) router.retryConsumer(out.consumer);
         if (out.msDirty) transport->sendMouse(out.ms);
         if (out.kbDirty || out.msDirty) noteActivity(now);  // typing / tilt / clicks
     }
 
     // Connection changes wake the screen so the new link state is visible.
     const bool connNow = transport->connected();
+    if (settings.transport == 1 && settings.usbMic) {
+        usbMic::poll(router.micHeld(), connNow);
+        if (usbMic::active()) noteActivity(now);
+    }
     if (connNow != wasConnected) {
         wasConnected = connNow;
         noteActivity(now);
@@ -261,7 +325,10 @@ void loop() {
         display.sleepPanel();
     }
 
-    if (!screenOff && elapsed(now, tUi, 100)) uiTick();
+    if (elapsed(now, tUi, 100)) {
+        if (settings.transport == 0) bleTransport.poll();
+        if (!screenOff) uiTick();
+    }
 
     if (elapsed(now, tBat, 5000)) {
         batteryPct = M5Cardputer.Power.getBatteryLevel();
@@ -275,10 +342,7 @@ void loop() {
         settings.inputMode = static_cast<uint8_t>(router.mode());
         scheduleSave();
     }
-    if (savePending && now - saveRequestMs >= kSaveDebounceMs) {
-        savePending = false;
-        store.save(settings);
-    }
+    flushSettings(menuOpenAtStart && !menu.isOpen());
 
     delay(1);  // yield, keeps the loop ~1 kHz
 }

@@ -28,6 +28,7 @@ constexpr uint8_t LGui   = 0x08;
 namespace keyid {
 constexpr uint8_t Backtick  = 0;    // row0 col0 (menu "back")
 constexpr uint8_t Backspace = 13;   // row0 col13 (menu "back")
+constexpr uint8_t Tab       = 14;
 constexpr uint8_t KeyU      = 21;   // row1 col7 (arrow-source wheel up)
 constexpr uint8_t Fn        = 28;   // row2 col0
 constexpr uint8_t KeyJ      = 36;   // row2 col8 (arrow-source left button)
@@ -35,6 +36,8 @@ constexpr uint8_t KeyK      = 37;   // row2 col9 (arrow-source right button)
 constexpr uint8_t Semicolon = 39;   // row2 col11
 constexpr uint8_t Enter     = 41;   // row2 col13
 constexpr uint8_t Opt       = 43;   // row3 col1 (LGui / mouse-combo prefix)
+constexpr uint8_t KeyC      = 47;   // row3 col5 (Fn+C = choose host in Auto)
+constexpr uint8_t KeyV      = 48;   // row3 col6 (Fn+V = host dictation)
 constexpr uint8_t KeyN      = 50;   // row3 col8 (arrow-source wheel down)
 constexpr uint8_t KeyM      = 51;   // row3 col9 (middle button)
 constexpr uint8_t Comma     = 52;   // row3 col10

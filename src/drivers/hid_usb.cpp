@@ -3,6 +3,11 @@
 #include <USB.h>
 #include <USBHIDKeyboard.h>
 #include <USBHIDMouse.h>
+#include <USBHIDConsumerControl.h>
+#include <atomic>
+#include <device/dcd.h>
+#include "../core/dictation.h"
+#include "usb_mic.h"
 
 extern "C" bool tud_mounted(void);    // TinyUSB device state (not re-exported by USB.h)
 extern "C" bool tud_suspended(void);
@@ -12,9 +17,12 @@ namespace {
 // Global construction order matters (see header): keyboard strictly first.
 USBHIDKeyboard g_usbKeyboard;
 USBHIDMouse    g_usbMouse;
+USBHIDConsumerControl g_consumer;
 
 void (*g_ledCb)(uint8_t, void*) = nullptr;
 void* g_ledCtx = nullptr;
+std::atomic<uint8_t> hostGuess{voice::Off};
+std::atomic<uint32_t> lastHintMs{0};
 
 void usbEventHandler(void*, esp_event_base_t base, int32_t id, void* data) {
     if (base == ARDUINO_USB_HID_KEYBOARD_EVENTS && id == ARDUINO_USB_HID_KEYBOARD_LED_EVENT) {
@@ -25,14 +33,37 @@ void usbEventHandler(void*, esp_event_base_t base, int32_t id, void* data) {
 
 } // namespace
 
-void UsbHidTransport::begin(const Settings&) {
+// The pinned ESP32-S3 TinyUSB port provides a weak no-op for this hook.
+// Observe the status stage without changing descriptors or sending probes.
+extern "C" void dcd_edpt0_status_complete(uint8_t, const tusb_control_request_t* request) {
+    static voice::UsbHints hints;
+    if (request->bmRequestType != 0x80 || request->bRequest != TUSB_REQ_GET_DESCRIPTOR) return;
+    const uint8_t type = request->wValue >> 8;
+    if (type == TUSB_DESC_DEVICE && !tud_mounted()) {
+        hints = {};
+    } else if (type == TUSB_DESC_STRING) {
+        hints.observe(request->wLength);
+    } else {
+        return;
+    }
+    lastHintMs = millis();
+    hostGuess = hints.guess();
+}
+
+uint8_t UsbHidTransport::detectedHost() const {
+    const auto profile = hostGuess.load();
+    return connected() && millis() - lastHintMs.load() >= 250 ? profile : uint8_t(voice::Off);
+}
+
+void UsbHidTransport::begin(const Settings& settings) {
+    static USBCDC console(0);
+    console.begin();
     g_usbKeyboard.onEvent(ARDUINO_USB_HID_KEYBOARD_LED_EVENT, usbEventHandler);
     g_usbKeyboard.begin();
     g_usbMouse.begin();
-    // Start TinyUSB explicitly: the framework's app_main auto-start
-    // (ARDUINO_USB_ON_BOOT) does not take effect on this stack — verified on
-    // hardware: without this call the device keeps enumerating as the
-    // USB-Serial-JTAG unit and no HID appears.
+    g_consumer.begin();
+    if (settings.usbMic) usbMic::begin();
+    // Build the composite descriptor only after registering optional UAC.
     USB.begin();
 }
 
@@ -51,6 +82,10 @@ bool UsbHidTransport::sendKeyboard(const KeyboardReport& r) {
     for (int i = 0; i < 6; ++i) kr.keys[i] = r.keys[i];
     g_usbKeyboard.sendReport(&kr);  // returns void: connected() gate is our best signal
     return true;
+}
+
+bool UsbHidTransport::sendConsumer(uint16_t usage) {
+    return connected() && (usage ? g_consumer.press(usage) : g_consumer.release());
 }
 
 bool UsbHidTransport::sendMouse(const MouseReport& r) {
